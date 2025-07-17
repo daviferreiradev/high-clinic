@@ -8,6 +8,7 @@ import { AuthForm } from "@/components/auth/AuthForm";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Loader2 } from "lucide-react";
 import NotFound from "./pages/NotFound";
+import PrivacyPolicy from "./pages/PrivacyPolicy";
 
 const queryClient = new QueryClient();
 
@@ -25,13 +26,14 @@ const AppContent = () => {
     );
   }
 
-  if (!user) {
-    return <AuthForm />;
-  }
-
   return (
     <Routes>
-      <Route path="/" element={<DashboardLayout />} />
+      <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+      {user ? (
+        <Route path="/" element={<DashboardLayout />} />
+      ) : (
+        <Route path="/" element={<AuthForm />} />
+      )}
       <Route path="*" element={<NotFound />} />
     </Routes>
   );
