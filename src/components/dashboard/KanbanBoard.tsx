@@ -11,6 +11,7 @@ import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Separator } from "@/components/ui/separator";
 import { ChatWindow } from "@/components/chat/ChatWindow";
+import { LeadModal } from "./LeadModal";
 import {
     DndContext,
     DragEndEvent,
@@ -40,6 +41,8 @@ interface Contact {
     name: string | null;
     whatsapp_number: string;
     profile_picture_url: string | null;
+    email: string | null;
+    notes: string | null;
 }
 
 interface Deal {
@@ -49,6 +52,9 @@ interface Deal {
     status: string;
     contact: Contact;
     created_at: string;
+    expected_close_date: string | null;
+    notes: string | null;
+    currency: string;
 }
 
 export const KanbanBoard = () => {
@@ -59,6 +65,7 @@ export const KanbanBoard = () => {
     const [selectedContact, setSelectedContact] = useState<Contact | null>(
         null
     );
+    const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
     const [activeId, setActiveId] = useState<string | null>(null);
     const sensors = useSensors(
         useSensor(PointerSensor, {
@@ -89,8 +96,23 @@ export const KanbanBoard = () => {
                 .from("deals")
                 .select(
                     `
-          *,
-          contact:contacts(*)
+          id,
+          title,
+          value,
+          status,
+          created_at,
+          expected_close_date,
+          notes,
+          currency,
+          pipeline_column_id,
+          contact:contacts(
+            id,
+            name,
+            whatsapp_number,
+            profile_picture_url,
+            email,
+            notes
+          )
         `
                 )
                 .eq("user_id", user?.id)
@@ -296,7 +318,11 @@ export const KanbanBoard = () => {
                                         </p>
                                     </div>
                                 </div>
-                                <Button variant="ghost" size="sm">
+                                <Button 
+                                    variant="ghost" 
+                                    size="sm"
+                                    onClick={() => setSelectedDeal(deal)}
+                                >
                                     <MoreHorizontal className="w-4 h-4" />
                                 </Button>
                             </div>
@@ -503,12 +529,19 @@ export const KanbanBoard = () => {
                 </DragOverlay>
 
                 {/* Chat Window */}
-                {selectedContact && (
-                    <ChatWindow
-                        contact={selectedContact}
-                        onClose={() => setSelectedContact(null)}
-                    />
-                )}
+            {selectedContact && (
+                <ChatWindow
+                    contact={selectedContact}
+                    onClose={() => setSelectedContact(null)}
+                />
+            )}
+
+            {selectedDeal && (
+                <LeadModal
+                    deal={selectedDeal}
+                    onClose={() => setSelectedDeal(null)}
+                />
+            )}
             </div>
         </DndContext>
     );
