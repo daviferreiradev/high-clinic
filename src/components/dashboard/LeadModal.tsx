@@ -20,7 +20,6 @@ import {
 import {
     ArrowLeft,
     Calendar,
-    DollarSign,
     Edit3,
     Save,
     X,
@@ -30,7 +29,6 @@ import {
     User,
     Building,
     MapPin,
-    Mail,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
@@ -73,10 +71,7 @@ export const LeadModal = ({ deal, onClose }: LeadModalProps) => {
         notes: deal.contact.notes || "",
     });
     const [dealData, setDealData] = useState({
-        title: deal.title,
         value: deal.value,
-        notes: deal.notes || "",
-        expected_close_date: deal.expected_close_date || "",
     });
 
     const getContactInitials = (name: string | null) => {
@@ -158,17 +153,14 @@ export const LeadModal = ({ deal, onClose }: LeadModalProps) => {
             const { error } = await supabase
                 .from("deals")
                 .update({
-                    title: dealData.title,
                     value: dealData.value,
-                    notes: dealData.notes || null,
-                    expected_close_date: dealData.expected_close_date || null,
                 })
                 .eq("id", deal.id);
 
             if (error) {
                 console.error("Error updating deal:", error);
                 toast({
-                    title: "Erro ao salvar negociação",
+                    title: "Erro ao salvar valor",
                     description: "Não foi possível salvar as alterações.",
                     variant: "destructive",
                 });
@@ -176,15 +168,15 @@ export const LeadModal = ({ deal, onClose }: LeadModalProps) => {
             }
 
             toast({
-                title: "Negociação atualizada",
-                description: "As informações da negociação foram salvas.",
+                title: "Valor atualizado",
+                description: "O valor foi salvo com sucesso.",
             });
 
             setIsEditing(false);
         } catch (error) {
             console.error("Error saving deal:", error);
             toast({
-                title: "Erro ao salvar negociação",
+                title: "Erro ao salvar valor",
                 description: "Ocorreu um erro inesperado.",
                 variant: "destructive",
             });
@@ -236,7 +228,8 @@ export const LeadModal = ({ deal, onClose }: LeadModalProps) => {
                             <Avatar className="w-10 h-10">
                                 <AvatarImage
                                     src={
-                                        deal.contact.profile_picture_url || undefined
+                                        deal.contact.profile_picture_url ||
+                                        undefined
                                     }
                                 />
                                 <AvatarFallback>
@@ -249,7 +242,9 @@ export const LeadModal = ({ deal, onClose }: LeadModalProps) => {
                                     {deal.contact.name || "Sem nome"}
                                 </h3>
                                 <p className="text-sm text-muted-foreground">
-                                    {formatWhatsAppNumber(deal.contact.whatsapp_number)}
+                                    {formatWhatsAppNumber(
+                                        deal.contact.whatsapp_number
+                                    )}
                                 </p>
                             </div>
                         </div>
@@ -289,106 +284,17 @@ export const LeadModal = ({ deal, onClose }: LeadModalProps) => {
                 {/* Content */}
                 <ScrollArea className="flex-1 p-6">
                     <div className="space-y-6">
-                        {/* Deal Information */}
+                        {/* Contact Information */}
                         <div className="space-y-4">
                             <div className="flex items-center justify-between">
                                 <h4 className="text-lg font-semibold flex items-center">
-                                    <DollarSign className="w-5 h-5 mr-2" />
-                                    Negociação
+                                    <User className="w-5 h-5 mr-2" />
+                                    Informações do Contato
                                 </h4>
                                 <span className="text-2xl font-bold text-success">
                                     {formatCurrency(deal.value)}
                                 </span>
                             </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <Label htmlFor="deal-title">Título da Negociação</Label>
-                                    <Input
-                                        id="deal-title"
-                                        value={dealData.title}
-                                        onChange={(e) =>
-                                            setDealData((prev) => ({
-                                                ...prev,
-                                                title: e.target.value,
-                                            }))
-                                        }
-                                        disabled={!isEditing}
-                                    />
-                                </div>
-
-                                <div className="space-y-2">
-                                    <Label htmlFor="deal-value">Valor</Label>
-                                    <Input
-                                        id="deal-value"
-                                        type="number"
-                                        value={dealData.value}
-                                        onChange={(e) =>
-                                            setDealData((prev) => ({
-                                                ...prev,
-                                                value: Number(e.target.value),
-                                            }))
-                                        }
-                                        disabled={!isEditing}
-                                    />
-                                </div>
-
-                                <div className="space-y-2">
-                                    <Label htmlFor="expected-close">Data Prevista</Label>
-                                    <Input
-                                        id="expected-close"
-                                        type="date"
-                                        value={dealData.expected_close_date}
-                                        onChange={(e) =>
-                                            setDealData((prev) => ({
-                                                ...prev,
-                                                expected_close_date: e.target.value,
-                                            }))
-                                        }
-                                        disabled={!isEditing}
-                                    />
-                                </div>
-
-                                <div className="space-y-2">
-                                    <Label>Criado em</Label>
-                                    <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-                                        <Clock className="w-4 h-4" />
-                                        <span>
-                                            {format(
-                                                new Date(deal.created_at),
-                                                "dd 'de' MMMM 'de' yyyy 'às' HH:mm",
-                                                { locale: ptBR }
-                                            )}
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="space-y-2">
-                                <Label htmlFor="deal-notes">Observações da Negociação</Label>
-                                <Textarea
-                                    id="deal-notes"
-                                    value={dealData.notes}
-                                    onChange={(e) =>
-                                        setDealData((prev) => ({
-                                            ...prev,
-                                            notes: e.target.value,
-                                        }))
-                                    }
-                                    disabled={!isEditing}
-                                    rows={3}
-                                />
-                            </div>
-                        </div>
-
-                        <Separator />
-
-                        {/* Contact Information */}
-                        <div className="space-y-4">
-                            <h4 className="text-lg font-semibold flex items-center">
-                                <User className="w-5 h-5 mr-2" />
-                                Informações do Contato
-                            </h4>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-2">
@@ -426,13 +332,35 @@ export const LeadModal = ({ deal, onClose }: LeadModalProps) => {
                                     <Label>WhatsApp</Label>
                                     <div className="flex items-center space-x-2 text-sm">
                                         <Phone className="w-4 h-4 text-muted-foreground" />
-                                        <span>{formatWhatsAppNumber(deal.contact.whatsapp_number)}</span>
+                                        <span>
+                                            {formatWhatsAppNumber(
+                                                deal.contact.whatsapp_number
+                                            )}
+                                        </span>
                                     </div>
+                                </div>
+
+                                <div className="space-y-2">
+                                    <Label htmlFor="deal-value">Valor</Label>
+                                    <Input
+                                        id="deal-value"
+                                        type="number"
+                                        value={dealData.value}
+                                        onChange={(e) =>
+                                            setDealData((prev) => ({
+                                                ...prev,
+                                                value: Number(e.target.value),
+                                            }))
+                                        }
+                                        disabled={!isEditing}
+                                    />
                                 </div>
                             </div>
 
                             <div className="space-y-2">
-                                <Label htmlFor="contact-notes">Observações do Contato</Label>
+                                <Label htmlFor="contact-notes">
+                                    Observações do Contato
+                                </Label>
                                 <Textarea
                                     id="contact-notes"
                                     value={contactData.notes}
@@ -452,19 +380,23 @@ export const LeadModal = ({ deal, onClose }: LeadModalProps) => {
 
                         {/* Quick Actions */}
                         <div className="space-y-4">
-                            <h4 className="text-lg font-semibold">Ações Rápidas</h4>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                <Button variant="outline" className="flex items-center justify-center space-x-2">
+                            <h4 className="text-lg font-semibold">
+                                Ações Rápidas
+                            </h4>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <Button
+                                    variant="outline"
+                                    className="flex items-center justify-center space-x-2"
+                                >
                                     <MessageSquare className="w-4 h-4" />
                                     <span>Enviar Mensagem</span>
                                 </Button>
-                                <Button variant="outline" className="flex items-center justify-center space-x-2">
+                                <Button
+                                    variant="outline"
+                                    className="flex items-center justify-center space-x-2"
+                                >
                                     <Calendar className="w-4 h-4" />
                                     <span>Agendar Consulta</span>
-                                </Button>
-                                <Button variant="outline" className="flex items-center justify-center space-x-2">
-                                    <Mail className="w-4 h-4" />
-                                    <span>Enviar Orçamento</span>
                                 </Button>
                             </div>
                         </div>
@@ -481,10 +413,7 @@ export const LeadModal = ({ deal, onClose }: LeadModalProps) => {
                             >
                                 Cancelar
                             </Button>
-                            <Button
-                                onClick={handleSave}
-                                disabled={loading}
-                            >
+                            <Button onClick={handleSave} disabled={loading}>
                                 {loading ? (
                                     <span className="flex items-center space-x-2">
                                         <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
