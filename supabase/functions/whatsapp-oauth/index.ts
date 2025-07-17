@@ -11,8 +11,8 @@ const supabase = createClient(
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 )
 
-const APP_ID = '1389467498827239'
-const APP_SECRET = 'f22f26784e4770923b176823035cb324'
+const APP_ID = Deno.env.get('FACEBOOK_APP_ID')
+const APP_SECRET = Deno.env.get('FACEBOOK_APP_SECRET')
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -83,7 +83,7 @@ serve(async (req) => {
           business_account_id: businessAccountId,
           phone_number_id: phoneNumberId,
           access_token: tokenData.access_token,
-          webhook_verify_token: 'whatsapp_verify_2025_harmoniza_crm_secure_token',
+          webhook_verify_token: Deno.env.get('WHATSAPP_VERIFY_TOKEN'),
           connection_status: 'connected',
           is_connected: true,
           last_sync: new Date().toISOString(),

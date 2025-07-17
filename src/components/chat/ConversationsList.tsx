@@ -77,7 +77,7 @@ export const ConversationsList = () => {
         `
                 )
                 .eq("user_id", user?.id)
-                .order("messages.timestamp", { ascending: false });
+                .order("timestamp", { ascending: false });
 
             if (error) {
                 console.error("Error fetching conversations:", error);

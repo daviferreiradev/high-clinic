@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { MessageSquare, Plus, MoreHorizontal, Phone, Mail } from "lucide-react";
+import { MessageSquare, Plus, MoreHorizontal, Mail } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -345,14 +345,6 @@ export const KanbanBoard = () => {
                                     >
                                         <MessageSquare className="w-3 h-3 mr-1" />
                                         Chat
-                                    </Button>
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-7 px-2"
-                                    >
-                                        <Phone className="w-3 h-3 mr-1" />
-                                        Ligar
                                     </Button>
                                 </div>
                                 <span className="text-xs text-muted-foreground">

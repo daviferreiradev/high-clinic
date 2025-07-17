@@ -27,7 +27,7 @@ serve(async (req) => {
       
       console.log('Webhook verification:', { mode, token, challenge })
       
-      if (mode === 'subscribe' && token === 'whatsapp_verify_2025_harmoniza_crm_secure_token') {
+      if (mode === 'subscribe' && token === Deno.env.get('WHATSAPP_VERIFY_TOKEN')) {
         console.log('Webhook verified successfully')
         return new Response(challenge, { 
           headers: { 'Content-Type': 'text/plain' } 

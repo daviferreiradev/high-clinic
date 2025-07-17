@@ -12,8 +12,6 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import {
     ArrowLeft,
     Send,
-    Phone,
-    Video,
     MoreVertical,
     MessageSquare,
     Check,
@@ -429,12 +427,6 @@ export const ChatWindow = ({ contact, onClose }: ChatWindowProps) => {
                                 title="Atualizar mensagens"
                             >
                                 <RefreshCw className="w-4 h-4" />
-                            </Button>
-                            <Button variant="ghost" size="icon">
-                                <Phone className="w-4 h-4" />
-                            </Button>
-                            <Button variant="ghost" size="icon">
-                                <Video className="w-4 h-4" />
                             </Button>
                             <Button variant="ghost" size="icon">
                                 <MoreVertical className="w-4 h-4" />
