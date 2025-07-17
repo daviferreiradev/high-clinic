@@ -102,6 +102,17 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
     setConnectionStatus('connecting');
     
     try {
+      // Mostrar mensagem de configuração necessária
+      toast({
+        title: "Configuração Necessária",
+        description: "O WhatsApp Business API precisa ser configurado no Facebook Developer Dashboard antes do uso. Entre em contato com o suporte para mais informações.",
+        variant: "destructive",
+      });
+      
+      setConnectionStatus('disconnected');
+      
+      // Código de exemplo para quando a configuração estiver pronta:
+      /*
       // Initialize Facebook SDK
       await new Promise<void>((resolve, reject) => {
         if (typeof window.FB !== 'undefined') {
@@ -117,15 +128,30 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
         
         script.onload = () => {
           window.FB.init({
-            appId: '1389467498827239',
-            version: 'v18.0',
+            appId: 'SEU_APP_ID_AQUI', // App ID do Facebook Developer Dashboard
+            version: 'v23.0', // Versão mais recente da API
             xfbml: true,
+            autoLogAppEvents: true,
           });
           resolve();
         };
         
         script.onerror = reject;
         document.head.appendChild(script);
+      });
+      
+      // Adicionar listener para eventos de sessão
+      window.addEventListener('message', (event) => {
+        if (!event.origin.endsWith('facebook.com')) return;
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === 'WA_EMBEDDED_SIGNUP') {
+            console.log('WhatsApp Embedded Signup event: ', data);
+            // Processar dados do evento aqui
+          }
+        } catch (error) {
+          console.log('WhatsApp Embedded Signup event: ', event.data);
+        }
       });
       
       // Launch WhatsApp Embedded Signup
@@ -141,15 +167,16 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
           setConnectionStatus('disconnected');
         }
       }, {
-        config_id: '', // This will be provided by Meta after app review
+        config_id: 'SEU_CONFIG_ID_AQUI', // Configuration ID do Facebook Login for Business
         response_type: 'code',
         override_default_response_type: true,
         extras: {
           setup: {},
-          featureType: '',
+          featureType: 'STANDARD', // ou 'ADVANCED' dependendo da configuração
           sessionInfoVersion: '3'
         }
       });
+      */
       
     } catch (error) {
       console.error('Error connecting WhatsApp:', error);
