@@ -108,12 +108,17 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
   };
 
   const saveConfiguration = async () => {
-    if (!user) return;
+    if (!user) {
+      console.error('User not authenticated');
+      return;
+    }
     
     setLoading(true);
     setConnectionStatus('connecting');
     
     try {
+      console.log('Saving configuration for user:', user.id);
+      
       const { error } = await supabase
         .from('whatsapp_settings')
         .upsert({
@@ -126,10 +131,14 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
           connection_status: 'connected',
           is_connected: true,
           last_sync: new Date().toISOString()
-        });
+        }, { onConflict: 'user_id' });
       
-      if (error) throw error;
+      if (error) {
+        console.error('Supabase error:', error);
+        throw error;
+      }
       
+      console.log('Configuration saved successfully');
       setConnectionStatus('connected');
       setCurrentStep(3);
       
