@@ -1,1 +1,25 @@
 project_id = "apmsbgwnnmbdzphrhmgf"
+
+[auth]
+enabled = true
+
+[database]
+enabled = true
+
+[edge_functions]
+enabled = true
+
+[functions.whatsapp-webhook]
+verify_jwt = false
+
+[functions.whatsapp-oauth]
+verify_jwt = false
+
+[functions.whatsapp-send]
+verify_jwt = false
+
+[realtime]
+enabled = true
+
+[storage]
+enabled = true

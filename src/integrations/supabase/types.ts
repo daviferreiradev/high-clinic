@@ -225,34 +225,55 @@ export type Database = {
       }
       whatsapp_settings: {
         Row: {
+          access_token: string | null
+          app_id: string | null
+          business_account_id: string | null
+          connection_status: string | null
           created_at: string | null
           id: string
           is_connected: boolean | null
           last_sync: string | null
+          last_sync_error: string | null
+          phone_number_id: string | null
           updated_at: string | null
           user_id: string
           verify_token: string | null
           webhook_url: string | null
+          webhook_verify_token: string | null
         }
         Insert: {
+          access_token?: string | null
+          app_id?: string | null
+          business_account_id?: string | null
+          connection_status?: string | null
           created_at?: string | null
           id?: string
           is_connected?: boolean | null
           last_sync?: string | null
+          last_sync_error?: string | null
+          phone_number_id?: string | null
           updated_at?: string | null
           user_id: string
           verify_token?: string | null
           webhook_url?: string | null
+          webhook_verify_token?: string | null
         }
         Update: {
+          access_token?: string | null
+          app_id?: string | null
+          business_account_id?: string | null
+          connection_status?: string | null
           created_at?: string | null
           id?: string
           is_connected?: boolean | null
           last_sync?: string | null
+          last_sync_error?: string | null
+          phone_number_id?: string | null
           updated_at?: string | null
           user_id?: string
           verify_token?: string | null
           webhook_url?: string | null
+          webhook_verify_token?: string | null
         }
         Relationships: []
       }
