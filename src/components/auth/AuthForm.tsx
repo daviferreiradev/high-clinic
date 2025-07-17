@@ -116,7 +116,7 @@ export const AuthForm = () => {
         <div className="space-y-6 text-center lg:text-left">
           <div className="space-y-4">
             <h1 className="text-4xl lg:text-5xl font-bold">
-              CRM <span className="gradient-text">Harmoniza</span>
+              <span className="gradient-text">Harmoniza</span>
             </h1>
             <p className="text-xl text-muted-foreground">
               A plataforma completa para clínicas de harmonização facial e corporal

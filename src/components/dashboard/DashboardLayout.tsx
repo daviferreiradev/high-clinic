@@ -31,14 +31,12 @@ import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { KanbanBoard } from "./KanbanBoard";
 import { WhatsAppOnboarding } from "./WhatsAppOnboarding";
-import { ConversationsList } from "@/components/chat/ConversationsList";
-import { RealtimeNotifications } from "@/components/chat/RealtimeNotifications";
 import { Link } from "react-router-dom";
 
 export const DashboardLayout = () => {
     const { user, signOut } = useAuth();
     const [activeTab, setActiveTab] = useState<
-        "pipeline" | "messages" | "analytics" | "settings"
+        "pipeline" | "analytics" | "settings"
     >("pipeline");
     const [showOnboarding, setShowOnboarding] = useState(false);
 
@@ -220,19 +218,6 @@ export const DashboardLayout = () => {
                                 >
                                     <Users className="w-4 h-4 mr-2" />
                                     Pipeline
-                                </Button>
-                                <Button
-                                    variant={
-                                        activeTab === "messages"
-                                            ? "default"
-                                            : "ghost"
-                                    }
-                                    onClick={() => setActiveTab("messages")}
-                                    className="relative"
-                                >
-                                    <MessageSquare className="w-4 h-4 mr-2" />
-                                    Conversas
-                                    <RealtimeNotifications />
                                 </Button>
                                 <Button
                                     variant={
@@ -469,8 +454,6 @@ export const DashboardLayout = () => {
                         <KanbanBoard />
                     </div>
                 )}
-
-                {activeTab === "messages" && <ConversationsList />}
 
                 {activeTab === "analytics" && (
                     <div className="space-y-6">

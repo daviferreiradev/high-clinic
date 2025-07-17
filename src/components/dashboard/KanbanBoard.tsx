@@ -303,9 +303,6 @@ export const KanbanBoard = () => {
 
                             {/* Deal Info */}
                             <div>
-                                <p className="text-sm font-medium mb-1">
-                                    {deal.title}
-                                </p>
                                 <div className="flex items-center justify-between">
                                     <span className="text-lg font-bold text-success">
                                         {formatCurrency(deal.value)}
