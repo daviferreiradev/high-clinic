@@ -50,13 +50,43 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
     if (!user) return;
     
     try {
-      const { data } = await supabase
+      console.log('Checking WhatsApp connection status for user:', user.id);
+      
+      const { data, error } = await supabase
         .from('whatsapp_settings')
         .select('connection_status, is_connected')
         .eq('user_id', user.id)
-        .single();
+        .maybeSingle();
       
-      if (data?.is_connected) {
+      if (error) {
+        console.error('Error querying WhatsApp settings:', error);
+        return;
+      }
+      
+      // If no record exists, create one with default values
+      if (!data) {
+        console.log('No WhatsApp settings found, creating initial record');
+        
+        const { error: insertError } = await supabase
+          .from('whatsapp_settings')
+          .insert({
+            user_id: user.id,
+            connection_status: 'disconnected',
+            is_connected: false
+          });
+        
+        if (insertError) {
+          console.error('Error creating initial WhatsApp settings:', insertError);
+        } else {
+          console.log('Initial WhatsApp settings created successfully');
+        }
+        
+        return;
+      }
+      
+      console.log('WhatsApp settings found:', data);
+      
+      if (data.is_connected) {
         setConnectionStatus('connected');
         setCurrentStep(3);
       }
