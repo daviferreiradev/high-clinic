@@ -1,8 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { CheckCircle, MessageSquare, Smartphone, Settings, Loader2 } from 'lucide-react';
+import { CheckCircle, MessageSquare, Smartphone, Settings, Loader2, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -17,26 +20,35 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'disconnected' | 'connecting' | 'connected'>('disconnected');
+  
+  // Formulário de configuração manual
+  const [formData, setFormData] = useState({
+    access_token: '',
+    phone_number_id: '',
+    business_account_id: '',
+    app_id: '',
+    webhook_url: 'https://apmsbgwnnmbdzphrhmgf.supabase.co/functions/v1/whatsapp-webhook'
+  });
 
   const steps = [
     {
       id: 1,
       title: 'Bem-vindo ao Setup',
-      description: 'Vamos conectar sua conta do WhatsApp Business',
+      description: 'Vamos configurar sua conta do WhatsApp Business',
       icon: MessageSquare,
       color: 'text-secondary'
     },
     {
       id: 2,
-      title: 'Conectar WhatsApp Business',
-      description: 'Conecte sua conta usando o sistema seguro da Meta',
+      title: 'Configuração Manual',
+      description: 'Configure sua conta usando as informações do Facebook Developer Dashboard',
       icon: Smartphone,
       color: 'text-accent'
     },
     {
       id: 3,
       title: 'Configuração Concluída',
-      description: 'Sua conta está conectada e pronta para uso',
+      description: 'Sua conta está configurada e pronta para uso',
       icon: CheckCircle,
       color: 'text-success'
     }
@@ -50,11 +62,9 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
     if (!user) return;
     
     try {
-      console.log('Checking WhatsApp connection status for user:', user.id);
-      
       const { data, error } = await supabase
         .from('whatsapp_settings')
-        .select('connection_status, is_connected')
+        .select('*')
         .eq('user_id', user.id)
         .maybeSingle();
       
@@ -63,28 +73,30 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
         return;
       }
       
-      // If no record exists, create one with default values
       if (!data) {
-        console.log('No WhatsApp settings found, creating initial record');
-        
         const { error: insertError } = await supabase
           .from('whatsapp_settings')
           .insert({
             user_id: user.id,
             connection_status: 'disconnected',
-            is_connected: false
+            is_connected: false,
+            webhook_url: formData.webhook_url
           });
         
         if (insertError) {
           console.error('Error creating initial WhatsApp settings:', insertError);
-        } else {
-          console.log('Initial WhatsApp settings created successfully');
         }
-        
         return;
       }
       
-      console.log('WhatsApp settings found:', data);
+      // Preencher formulário com dados existentes
+      setFormData({
+        access_token: data.access_token || '',
+        phone_number_id: data.phone_number_id || '',
+        business_account_id: data.business_account_id || '',
+        app_id: data.app_id || '',
+        webhook_url: data.webhook_url || formData.webhook_url
+      });
       
       if (data.is_connected) {
         setConnectionStatus('connected');
@@ -95,94 +107,42 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
     }
   };
 
-  const connectWhatsApp = async () => {
+  const saveConfiguration = async () => {
     if (!user) return;
     
     setLoading(true);
     setConnectionStatus('connecting');
     
     try {
-      // Mostrar mensagem de configuração necessária
+      const { error } = await supabase
+        .from('whatsapp_settings')
+        .upsert({
+          user_id: user.id,
+          access_token: formData.access_token,
+          phone_number_id: formData.phone_number_id,
+          business_account_id: formData.business_account_id,
+          app_id: formData.app_id,
+          webhook_url: formData.webhook_url,
+          connection_status: 'connected',
+          is_connected: true,
+          last_sync: new Date().toISOString()
+        });
+      
+      if (error) throw error;
+      
+      setConnectionStatus('connected');
+      setCurrentStep(3);
+      
       toast({
-        title: "Configuração Necessária",
-        description: "O WhatsApp Business API precisa ser configurado no Facebook Developer Dashboard antes do uso. Entre em contato com o suporte para mais informações.",
-        variant: "destructive",
+        title: "Configuração salva!",
+        description: "Sua configuração WhatsApp Business foi salva com sucesso.",
       });
-      
-      setConnectionStatus('disconnected');
-      
-      // Código de exemplo para quando a configuração estiver pronta:
-      /*
-      // Initialize Facebook SDK
-      await new Promise<void>((resolve, reject) => {
-        if (typeof window.FB !== 'undefined') {
-          resolve();
-          return;
-        }
-        
-        const script = document.createElement('script');
-        script.src = 'https://connect.facebook.net/en_US/sdk.js';
-        script.async = true;
-        script.defer = true;
-        script.crossOrigin = 'anonymous';
-        
-        script.onload = () => {
-          window.FB.init({
-            appId: 'SEU_APP_ID_AQUI', // App ID do Facebook Developer Dashboard
-            version: 'v23.0', // Versão mais recente da API
-            xfbml: true,
-            autoLogAppEvents: true,
-          });
-          resolve();
-        };
-        
-        script.onerror = reject;
-        document.head.appendChild(script);
-      });
-      
-      // Adicionar listener para eventos de sessão
-      window.addEventListener('message', (event) => {
-        if (!event.origin.endsWith('facebook.com')) return;
-        try {
-          const data = JSON.parse(event.data);
-          if (data.type === 'WA_EMBEDDED_SIGNUP') {
-            console.log('WhatsApp Embedded Signup event: ', data);
-            // Processar dados do evento aqui
-          }
-        } catch (error) {
-          console.log('WhatsApp Embedded Signup event: ', event.data);
-        }
-      });
-      
-      // Launch WhatsApp Embedded Signup
-      window.FB.login((response: any) => {
-        if (response.authResponse) {
-          handleAuthSuccess(response.authResponse.code);
-        } else {
-          toast({
-            title: "Erro na conexão",
-            description: "Falha ao conectar com WhatsApp Business. Tente novamente.",
-            variant: "destructive",
-          });
-          setConnectionStatus('disconnected');
-        }
-      }, {
-        config_id: 'SEU_CONFIG_ID_AQUI', // Configuration ID do Facebook Login for Business
-        response_type: 'code',
-        override_default_response_type: true,
-        extras: {
-          setup: {},
-          featureType: 'STANDARD', // ou 'ADVANCED' dependendo da configuração
-          sessionInfoVersion: '3'
-        }
-      });
-      */
       
     } catch (error) {
-      console.error('Error connecting WhatsApp:', error);
+      console.error('Error saving configuration:', error);
       toast({
-        title: "Erro na conexão",
-        description: "Falha ao conectar com WhatsApp Business. Tente novamente.",
+        title: "Erro na configuração",
+        description: "Falha ao salvar configuração. Verifique os dados e tente novamente.",
         variant: "destructive",
       });
       setConnectionStatus('disconnected');
@@ -191,34 +151,11 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
     }
   };
 
-  const handleAuthSuccess = async (code: string) => {
-    try {
-      const { data, error } = await supabase.functions.invoke('whatsapp-oauth', {
-        body: {
-          code,
-          user_id: user?.id,
-        }
-      });
-      
-      if (error) throw error;
-      
-      setConnectionStatus('connected');
-      setCurrentStep(3);
-      
-      toast({
-        title: "WhatsApp conectado!",
-        description: "Sua conta WhatsApp Business foi conectada com sucesso.",
-      });
-      
-    } catch (error) {
-      console.error('Error processing auth:', error);
-      toast({
-        title: "Erro na conexão",
-        description: "Falha ao processar conexão. Tente novamente.",
-        variant: "destructive",
-      });
-      setConnectionStatus('disconnected');
-    }
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      [field]: value
+    }));
   };
 
   const handleNext = async () => {
@@ -228,7 +165,7 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
     }
 
     if (currentStep === 2) {
-      await connectWhatsApp();
+      await saveConfiguration();
       return;
     }
 
@@ -241,6 +178,10 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
       description: "Você pode configurar o WhatsApp mais tarde nas configurações.",
     });
     onComplete();
+  };
+
+  const isFormValid = () => {
+    return formData.access_token.trim() !== '' && formData.phone_number_id.trim() !== '';
   };
 
   const currentStepData = steps[currentStep - 1];
@@ -297,11 +238,23 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
               <div className="space-y-6">
                 <div className="text-center space-y-4">
                   <h3 className="text-xl font-semibold">
-                    Conecte seu WhatsApp Business
+                    Configure seu WhatsApp Business
                   </h3>
                   <p className="text-muted-foreground">
-                    Para começar a receber leads automaticamente, você precisa conectar sua conta do WhatsApp Business API.
+                    Para começar a receber leads automaticamente, você precisa configurar sua conta do WhatsApp Business API.
                   </p>
+                </div>
+
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <div className="flex items-start space-x-3">
+                    <AlertCircle className="w-5 h-5 text-blue-600 mt-0.5" />
+                    <div>
+                      <h4 className="font-medium text-blue-800">Modo Desenvolvimento</h4>
+                      <p className="text-sm text-blue-700">
+                        Esta é uma configuração manual para desenvolvimento. Você precisará ter acesso ao Facebook Developer Dashboard.
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -332,51 +285,68 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
 
             {currentStep === 2 && (
               <div className="space-y-6">
-                <div className="text-center space-y-4">
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                    <div className="flex items-start space-x-3">
-                      <Smartphone className="w-5 h-5 text-blue-600 mt-0.5" />
-                      <div>
-                        <h4 className="font-medium text-blue-800">Conectar WhatsApp Business</h4>
-                        <p className="text-sm text-blue-700">
-                          Use o sistema seguro da Meta para conectar sua conta WhatsApp Business
-                        </p>
-                      </div>
-                    </div>
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                  <h4 className="font-medium text-amber-800 mb-2">Instruções de Configuração</h4>
+                  <div className="text-sm text-amber-700 space-y-2">
+                    <p>1. Acesse o <strong>Facebook Developer Dashboard</strong></p>
+                    <p>2. Vá para seu app WhatsApp Business</p>
+                    <p>3. Copie o <strong>Access Token</strong> e <strong>Phone Number ID</strong></p>
+                    <p>4. Configure o webhook: <code className="bg-amber-100 px-1 rounded">{formData.webhook_url}</code></p>
+                    <p>5. Use o verify token: <code className="bg-amber-100 px-1 rounded">whatsapp_verify_2025_harmoniza_crm_secure_token</code></p>
                   </div>
-                  
-                  <div className="bg-muted/50 p-8 rounded-lg">
-                    <MessageSquare className="mx-auto h-16 w-16 text-primary mb-4" />
-                    <h4 className="font-semibold text-lg mb-2">Conectar Conta</h4>
-                    <p className="text-sm text-muted-foreground mb-6">
-                      Clique no botão abaixo para conectar sua conta do WhatsApp Business usando o sistema seguro da Meta
-                    </p>
-                    
-                    {connectionStatus === 'connected' ? (
-                      <div className="flex items-center justify-center space-x-2 text-green-600">
-                        <CheckCircle className="h-5 w-5" />
-                        <span className="font-medium">WhatsApp conectado com sucesso!</span>
-                      </div>
-                    ) : (
-                      <Button
-                        onClick={connectWhatsApp}
-                        disabled={loading || connectionStatus === 'connecting'}
-                        className="bg-green-600 hover:bg-green-700 text-white"
-                        size="lg"
-                      >
-                        {loading ? (
-                          <>
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            Conectando...
-                          </>
-                        ) : (
-                          <>
-                            <MessageSquare className="mr-2 h-4 w-4" />
-                            Conectar WhatsApp Business
-                          </>
-                        )}
-                      </Button>
-                    )}
+                </div>
+
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="access_token">Access Token *</Label>
+                    <Input
+                      id="access_token"
+                      type="password"
+                      placeholder="Seu Access Token do WhatsApp Business"
+                      value={formData.access_token}
+                      onChange={(e) => handleInputChange('access_token', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="phone_number_id">Phone Number ID *</Label>
+                    <Input
+                      id="phone_number_id"
+                      placeholder="ID do número de telefone"
+                      value={formData.phone_number_id}
+                      onChange={(e) => handleInputChange('phone_number_id', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="business_account_id">Business Account ID</Label>
+                    <Input
+                      id="business_account_id"
+                      placeholder="ID da conta business (opcional)"
+                      value={formData.business_account_id}
+                      onChange={(e) => handleInputChange('business_account_id', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="app_id">App ID</Label>
+                    <Input
+                      id="app_id"
+                      placeholder="ID do app no Facebook Developer Dashboard"
+                      value={formData.app_id}
+                      onChange={(e) => handleInputChange('app_id', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="webhook_url">Webhook URL</Label>
+                    <Textarea
+                      id="webhook_url"
+                      value={formData.webhook_url}
+                      onChange={(e) => handleInputChange('webhook_url', e.target.value)}
+                      rows={2}
+                      className="resize-none"
+                    />
                   </div>
                 </div>
               </div>
@@ -392,7 +362,7 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
                     Configuração Concluída!
                   </h3>
                   <p className="text-muted-foreground">
-                    Seu CRM está pronto para receber leads. Você pode finalizar a configuração do WhatsApp Business API mais tarde.
+                    Seu WhatsApp Business está configurado e pronto para receber mensagens. Cada mensagem recebida será automaticamente convertida em um lead.
                   </p>
                 </div>
 
@@ -402,12 +372,12 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
                     <Badge variant="secondary">Criado</Badge>
                   </div>
                   <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                    <span className="font-medium">Configurações Básicas</span>
+                    <span className="font-medium">WhatsApp Business</span>
                     <Badge variant="secondary">Configurado</Badge>
                   </div>
                   <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                    <span className="font-medium">WhatsApp Business</span>
-                    <Badge variant="secondary">Conectado</Badge>
+                    <span className="font-medium">Webhook</span>
+                    <Badge variant="secondary">Ativo</Badge>
                   </div>
                 </div>
               </div>
@@ -424,15 +394,15 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
               </Button>
               <Button
                 onClick={handleNext}
-                disabled={loading || (currentStep === 2 && connectionStatus !== 'connected')}
+                disabled={loading || (currentStep === 2 && !isFormValid())}
               >
                 {loading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    {currentStep === 3 ? 'Finalizando...' : 'Conectando...'}
+                    Salvando...
                   </>
                 ) : (
-                  currentStep === 3 ? 'Começar' : currentStep === 2 ? 'Conectar' : 'Próximo'
+                  currentStep === 3 ? 'Começar' : currentStep === 2 ? 'Salvar Configuração' : 'Próximo'
                 )}
               </Button>
             </div>

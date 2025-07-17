@@ -15,12 +15,14 @@ import {
   Calendar,
   BarChart3,
   Users,
-  TrendingUp
+  TrendingUp,
+  TestTube2
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { KanbanBoard } from './KanbanBoard';
 import { WhatsAppOnboarding } from './WhatsAppOnboarding';
+import { Link } from 'react-router-dom';
 
 export const DashboardLayout = () => {
   const { user, signOut } = useAuth();
@@ -109,6 +111,13 @@ export const DashboardLayout = () => {
               <Button variant="outline" size="icon">
                 <Bell className="w-4 h-4" />
               </Button>
+              
+              <Link to="/whatsapp-test">
+                <Button variant="outline" size="sm">
+                  <TestTube2 className="w-4 h-4 mr-2" />
+                  Teste WhatsApp
+                </Button>
+              </Link>
               
               <div className="flex items-center space-x-2">
                 <Avatar className="w-8 h-8">

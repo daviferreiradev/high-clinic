@@ -9,6 +9,7 @@ import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Loader2 } from "lucide-react";
 import NotFound from "./pages/NotFound";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
+import WhatsAppTest from "./pages/WhatsAppTest";
 
 const queryClient = new QueryClient();
 
@@ -30,7 +31,10 @@ const AppContent = () => {
     <Routes>
       <Route path="/privacy-policy" element={<PrivacyPolicy />} />
       {user ? (
-        <Route path="/" element={<DashboardLayout />} />
+        <>
+          <Route path="/" element={<DashboardLayout />} />
+          <Route path="/whatsapp-test" element={<WhatsAppTest />} />
+        </>
       ) : (
         <Route path="/" element={<AuthForm />} />
       )}
