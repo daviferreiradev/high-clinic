@@ -201,7 +201,7 @@ export const DashboardLayout = () => {
                                 <MessageSquare className="w-6 h-8 text-secondary" />
                                 <h1 className="text-2xl font-bold">
                                     <span className="gradient-text">
-                                        Harmoniza
+                                        HighClinic
                                     </span>
                                 </h1>
                             </div>

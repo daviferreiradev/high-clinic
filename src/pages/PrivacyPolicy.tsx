@@ -28,7 +28,7 @@ const PrivacyPolicy = () => {
               <section className="mb-8">
                 <h2 className="text-2xl font-semibold mb-4 text-foreground">1. Introdução</h2>
                 <p className="text-muted-foreground mb-4">
-                  Esta Política de Privacidade descreve como o Harmoniza CRM ("nós", "nosso" ou "nossa") coleta, usa e protege suas informações pessoais quando você usa nosso serviço de gestão de relacionamento com clientes (CRM) que se integra com a API do WhatsApp Business através da plataforma Meta.
+                  Esta Política de Privacidade descreve como o HighClinic ("nós", "nosso" ou "nossa") coleta, usa e protege suas informações pessoais quando você usa nosso serviço de gestão de relacionamento com clientes (CRM) que se integra com a API do WhatsApp Business através da plataforma Meta.
                 </p>
                 <p className="text-muted-foreground">
                   Ao usar nosso serviço, você concorda com a coleta e uso de informações de acordo com esta política.
@@ -149,7 +149,7 @@ const PrivacyPolicy = () => {
                 <div className="bg-accent/50 border border-accent rounded-lg p-4 mb-4">
                   <h3 className="text-lg font-medium mb-2 text-foreground">Solicitação de Exclusão de Dados</h3>
                   <p className="text-muted-foreground">
-                    Para solicitar a exclusão dos seus dados, entre em contato conosco através do e-mail: <strong>privacidade@harmonizacrm.com</strong>
+                    Para solicitar a exclusão dos seus dados, entre em contato conosco através do e-mail: <strong>privacidade@highclinic.com</strong>
                   </p>
                   <p className="text-muted-foreground mt-2">
                     Processaremos sua solicitação dentro de 30 dias úteis e confirmaremos a exclusão por e-mail.
@@ -163,9 +163,9 @@ const PrivacyPolicy = () => {
                   Se você tiver dúvidas sobre esta Política de Privacidade ou sobre como tratamos suas informações pessoais, entre em contato conosco:
                 </p>
                 <div className="bg-muted/50 border border-muted rounded-lg p-4">
-                  <p className="text-foreground font-medium">Harmoniza CRM</p>
-                  <p className="text-muted-foreground">E-mail: privacidade@harmonizacrm.com</p>
-                  <p className="text-muted-foreground">E-mail de Suporte: suporte@harmonizacrm.com</p>
+                  <p className="text-foreground font-medium">HighClinic</p>
+                  <p className="text-muted-foreground">E-mail: privacidade@highclinic.com</p>
+                  <p className="text-muted-foreground">E-mail de Suporte: suporte@highclinic.com</p>
                 </div>
               </section>
 

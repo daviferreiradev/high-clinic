@@ -50,7 +50,7 @@ export const AuthForm = () => {
             } else {
                 toast({
                     title: "Login realizado com sucesso!",
-                    description: "Bem-vindo ao CRM Harmoniza.",
+                    description: "Bem-vindo ao HighClinic.",
                 });
             }
         } catch (error) {
@@ -125,7 +125,7 @@ export const AuthForm = () => {
                 <div className="space-y-6 text-center lg:text-left">
                     <div className="space-y-4">
                         <h1 className="text-4xl lg:text-5xl font-bold">
-                            <span className="gradient-text">Harmoniza</span>
+                            <span className="gradient-text">HighClinic</span>
                         </h1>
                         <p className="text-xl text-muted-foreground">
                             A plataforma completa para clínicas de harmonização
