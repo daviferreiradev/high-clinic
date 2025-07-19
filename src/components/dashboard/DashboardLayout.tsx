@@ -198,7 +198,6 @@ export const DashboardLayout = () => {
                     <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-6">
                             <div className="flex items-center space-x-2">
-                                <MessageSquare className="w-6 h-8 text-secondary" />
                                 <h1 className="text-2xl font-bold">
                                     <span className="gradient-text">
                                         HighClinic

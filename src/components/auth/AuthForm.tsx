@@ -135,21 +135,21 @@ export const AuthForm = () => {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-8">
                         <div className="flex flex-col items-center space-y-2 p-4 bg-card rounded-lg shadow-card text-center">
-                            <MessageSquare className="w-8 h-8 text-secondary" />
+                            <MessageSquare className="w-8 h-8 text-primary" />
                             <span className="font-medium">WhatsApp</span>
                             <span className="text-sm text-muted-foreground">
                                 Integração completa
                             </span>
                         </div>
                         <div className="flex flex-col items-center space-y-2 p-4 bg-card rounded-lg shadow-card text-center">
-                            <Users className="w-8 h-8 text-accent" />
+                            <Users className="w-8 h-8 text-primary" />
                             <span className="font-medium">Leads</span>
                             <span className="text-sm text-muted-foreground">
                                 Gestão inteligente
                             </span>
                         </div>
                         <div className="flex flex-col items-center space-y-2 p-4 bg-card rounded-lg shadow-card text-center">
-                            <TrendingUp className="w-8 h-8 text-success" />
+                            <TrendingUp className="w-8 h-8 text-primary" />
                             <span className="font-medium">Vendas</span>
                             <span className="text-sm text-muted-foreground">
                                 Aumento de faturamento

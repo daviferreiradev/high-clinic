@@ -2,66 +2,66 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Design System - HighClinic para Clínicas de Estética 
-Inspirado no visual do clint.digital - cores, gradientes, fontes, etc.
+/* Design System - Golden Elegance para Clínicas de Estética 
+Paleta dourada sofisticada com base minimalista e profissional.
 Todas as cores DEVEM ser HSL.
 */
 
 @layer base {
   :root {
-    /* Cores base inspiradas no clint.digital */
+    /* Cores base - tons neutros elegantes */
     --background: 0 0% 100%;
-    --foreground: 223 84% 5%;
+    --foreground: 0 0% 20%;
 
-    /* Cores primárias - azul profundo do clint.digital */
-    --primary: 223 47% 11%;
-    --primary-foreground: 210 40% 98%;
-    --primary-dark: 223 60% 8%;
-    --primary-light: 223 35% 20%;
+    /* Cores primárias - dourado metálico sofisticado */
+    --primary: 43 74% 49%;
+    --primary-foreground: 0 0% 100%;
+    --primary-dark: 43 74% 39%;
+    --primary-light: 43 74% 59%;
 
-    /* Cores secundárias - roxo vibrante do clint.digital */
-    --secondary: 262 83% 58%;
-    --secondary-foreground: 210 40% 98%;
-    --secondary-dark: 262 83% 45%;
-    --secondary-light: 262 83% 70%;
+    /* Cores secundárias - tons neutros premium */
+    --secondary: 0 0% 96%;
+    --secondary-foreground: 0 0% 20%;
+    --secondary-dark: 0 0% 88%;
+    --secondary-light: 0 0% 98%;
 
-    /* Cores de suporte - azul claro */
-    --accent: 213 94% 68%;
-    --accent-foreground: 210 40% 98%;
-    --accent-dark: 213 94% 55%;
-    --accent-light: 213 94% 80%;
+    /* Cores de suporte - cinza elegante */
+    --accent: 0 0% 92%;
+    --accent-foreground: 0 0% 20%;
+    --accent-dark: 0 0% 85%;
+    --accent-light: 0 0% 96%;
 
-    /* Cores do CRM */
-    --success: 142 76% 36%;
-    --success-foreground: 210 40% 98%;
-    --warning: 38 92% 50%;
-    --warning-foreground: 210 40% 98%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
+    /* Cores do CRM - tons sutis e profissionais */
+    --success: 120 40% 40%;
+    --success-foreground: 0 0% 100%;
+    --warning: 43 74% 49%;
+    --warning-foreground: 0 0% 100%;
+    --destructive: 0 50% 45%;
+    --destructive-foreground: 0 0% 100%;
 
-    /* Cores neutras */
+    /* Cores neutras - base sofisticada */
     --card: 0 0% 100%;
-    --card-foreground: 223 84% 5%;
+    --card-foreground: 0 0% 20%;
     --popover: 0 0% 100%;
-    --popover-foreground: 223 84% 5%;
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 223 84% 5%;
+    --popover-foreground: 0 0% 20%;
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 45%;
+    --border: 0 0% 90%;
+    --input: 0 0% 96%;
+    --ring: 43 74% 49%;
 
-    /* Gradientes inspirados no clint.digital */
-    --gradient-primary: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-light)));
-    --gradient-secondary: linear-gradient(135deg, hsl(var(--secondary)), hsl(var(--secondary-light)));
-    --gradient-hero: linear-gradient(135deg, hsl(var(--secondary)), hsl(var(--accent)));
+    /* Gradientes elegantes dourados */
+    --gradient-primary: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-dark)));
+    --gradient-secondary: linear-gradient(135deg, hsl(var(--secondary)), hsl(var(--accent)));
+    --gradient-hero: linear-gradient(135deg, hsl(var(--primary)), hsl(43 50% 60%));
     --gradient-card: linear-gradient(145deg, hsl(var(--card)), hsl(var(--muted)));
-    --gradient-background: linear-gradient(180deg, hsl(var(--background)), hsl(var(--muted)));
+    --gradient-background: linear-gradient(180deg, hsl(var(--background)), hsl(0 0% 98%));
 
-    /* Sombras elegantes */
-    --shadow-card: 0 4px 6px -1px hsl(var(--primary) / 0.1), 0 2px 4px -1px hsl(var(--primary) / 0.06);
-    --shadow-elevated: 0 10px 15px -3px hsl(var(--primary) / 0.1), 0 4px 6px -2px hsl(var(--primary) / 0.05);
-    --shadow-floating: 0 20px 25px -5px hsl(var(--primary) / 0.1), 0 10px 10px -5px hsl(var(--primary) / 0.04);
-    --shadow-glow: 0 0 30px hsl(var(--secondary) / 0.3);
+    /* Sombras sofisticadas */
+    --shadow-card: 0 2px 4px -1px hsl(0 0% 0% / 0.04), 0 1px 2px -1px hsl(0 0% 0% / 0.02);
+    --shadow-elevated: 0 4px 8px -2px hsl(0 0% 0% / 0.06), 0 2px 4px -1px hsl(0 0% 0% / 0.03);
+    --shadow-floating: 0 8px 16px -4px hsl(0 0% 0% / 0.08), 0 4px 8px -2px hsl(0 0% 0% / 0.04);
+    --shadow-glow: 0 0 20px hsl(var(--primary) / 0.15);
 
     /* Transições suaves */
     --transition-fast: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
@@ -74,72 +74,72 @@ Todas as cores DEVEM ser HSL.
     --radius-xl: 1rem;
     --radius-2xl: 1.5rem;
 
-    /* Sidebar */
+    /* Sidebar - tema elegante */
     --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5% 26%;
-    --sidebar-primary: 240 6% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 5% 96%;
-    --sidebar-accent-foreground: 240 6% 10%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217 91% 60%;
+    --sidebar-foreground: 0 0% 25%;
+    --sidebar-primary: 43 74% 49%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 0 0% 95%;
+    --sidebar-accent-foreground: 0 0% 25%;
+    --sidebar-border: 0 0% 92%;
+    --sidebar-ring: 43 74% 49%;
   }
 
   .dark {
-    --background: 223 84% 5%;
-    --foreground: 210 40% 98%;
+    --background: 0 0% 9%;
+    --foreground: 0 0% 95%;
 
-    --primary: 210 40% 98%;
-    --primary-foreground: 223 47% 11%;
-    --primary-dark: 210 40% 85%;
-    --primary-light: 210 40% 92%;
+    --primary: 43 74% 55%;
+    --primary-foreground: 0 0% 9%;
+    --primary-dark: 43 74% 45%;
+    --primary-light: 43 74% 65%;
 
-    --secondary: 262 83% 65%;
-    --secondary-foreground: 210 40% 98%;
-    --secondary-dark: 262 83% 50%;
-    --secondary-light: 262 83% 80%;
+    --secondary: 0 0% 14%;
+    --secondary-foreground: 0 0% 95%;
+    --secondary-dark: 0 0% 10%;
+    --secondary-light: 0 0% 18%;
 
-    --accent: 213 94% 75%;
-    --accent-foreground: 210 40% 98%;
-    --accent-dark: 213 94% 60%;
-    --accent-light: 213 94% 85%;
+    --accent: 0 0% 18%;
+    --accent-foreground: 0 0% 95%;
+    --accent-dark: 0 0% 14%;
+    --accent-light: 0 0% 22%;
 
-    --success: 142 76% 45%;
-    --success-foreground: 210 40% 98%;
-    --warning: 38 92% 60%;
-    --warning-foreground: 210 40% 98%;
-    --destructive: 0 63% 31%;
-    --destructive-foreground: 210 40% 98%;
+    --success: 120 40% 50%;
+    --success-foreground: 0 0% 100%;
+    --warning: 43 74% 60%;
+    --warning-foreground: 0 0% 9%;
+    --destructive: 0 50% 55%;
+    --destructive-foreground: 0 0% 100%;
 
-    --card: 223 84% 5%;
-    --card-foreground: 210 40% 98%;
-    --popover: 223 84% 5%;
-    --popover-foreground: 210 40% 98%;
-    --muted: 217 33% 18%;
-    --muted-foreground: 215 20% 65%;
-    --border: 217 33% 18%;
-    --input: 217 33% 18%;
-    --ring: 213 27% 84%;
+    --card: 0 0% 12%;
+    --card-foreground: 0 0% 95%;
+    --popover: 0 0% 12%;
+    --popover-foreground: 0 0% 95%;
+    --muted: 0 0% 16%;
+    --muted-foreground: 0 0% 65%;
+    --border: 0 0% 20%;
+    --input: 0 0% 16%;
+    --ring: 43 74% 55%;
 
     --gradient-primary: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-dark)));
-    --gradient-secondary: linear-gradient(135deg, hsl(var(--secondary)), hsl(var(--secondary-dark)));
-    --gradient-hero: linear-gradient(135deg, hsl(var(--secondary)), hsl(var(--accent)));
+    --gradient-secondary: linear-gradient(135deg, hsl(var(--secondary)), hsl(var(--accent)));
+    --gradient-hero: linear-gradient(135deg, hsl(var(--primary)), hsl(43 50% 45%));
     --gradient-card: linear-gradient(145deg, hsl(var(--card)), hsl(var(--muted)));
-    --gradient-background: linear-gradient(180deg, hsl(var(--background)), hsl(var(--muted)));
+    --gradient-background: linear-gradient(180deg, hsl(var(--background)), hsl(0 0% 12%));
 
-    --shadow-card: 0 4px 6px -1px hsl(0 0% 0% / 0.2), 0 2px 4px -1px hsl(0 0% 0% / 0.1);
-    --shadow-elevated: 0 10px 15px -3px hsl(0 0% 0% / 0.3), 0 4px 6px -2px hsl(0 0% 0% / 0.1);
-    --shadow-floating: 0 20px 25px -5px hsl(0 0% 0% / 0.4), 0 10px 10px -5px hsl(0 0% 0% / 0.1);
-    --shadow-glow: 0 0 30px hsl(var(--secondary) / 0.4);
+    --shadow-card: 0 2px 4px -1px hsl(0 0% 0% / 0.2), 0 1px 2px -1px hsl(0 0% 0% / 0.1);
+    --shadow-elevated: 0 4px 8px -2px hsl(0 0% 0% / 0.3), 0 2px 4px -1px hsl(0 0% 0% / 0.15);
+    --shadow-floating: 0 8px 16px -4px hsl(0 0% 0% / 0.4), 0 4px 8px -2px hsl(0 0% 0% / 0.2);
+    --shadow-glow: 0 0 20px hsl(var(--primary) / 0.25);
 
-    --sidebar-background: 240 6% 10%;
-    --sidebar-foreground: 240 5% 96%;
-    --sidebar-primary: 224 76% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 4% 16%;
-    --sidebar-accent-foreground: 240 5% 96%;
-    --sidebar-border: 240 4% 16%;
-    --sidebar-ring: 217 91% 60%;
+    --sidebar-background: 0 0% 11%;
+    --sidebar-foreground: 0 0% 90%;
+    --sidebar-primary: 43 74% 55%;
+    --sidebar-primary-foreground: 0 0% 9%;
+    --sidebar-accent: 0 0% 15%;
+    --sidebar-accent-foreground: 0 0% 90%;
+    --sidebar-border: 0 0% 18%;
+    --sidebar-ring: 43 74% 55%;
   }
 }
 
@@ -208,6 +208,7 @@ Todas as cores DEVEM ser HSL.
       opacity: 0;
       transform: translateY(10px);
     }
+
     to {
       opacity: 1;
       transform: translateY(0);
@@ -219,6 +220,7 @@ Todas as cores DEVEM ser HSL.
       transform: translateY(20px);
       opacity: 0;
     }
+
     to {
       transform: translateY(0);
       opacity: 1;
@@ -230,13 +232,14 @@ Todas as cores DEVEM ser HSL.
       transform: scale(0.95);
       opacity: 0;
     }
+
     to {
       transform: scale(1);
       opacity: 1;
     }
   }
 
-  /* Scrollbar personalizada */
+  /* Scrollbar elegante */
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -254,5 +257,29 @@ Todas as cores DEVEM ser HSL.
 
   ::-webkit-scrollbar-thumb:hover {
     background: hsl(var(--primary) / 0.5);
+  }
+
+  /* Estilos adicionais para elementos dourados */
+  .golden-accent {
+    color: hsl(var(--primary));
+  }
+
+  .golden-bg {
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+  }
+
+  .premium-border {
+    border: 1px solid hsl(var(--primary) / 0.2);
+  }
+
+  .premium-glow {
+    box-shadow: 0 0 20px hsl(var(--primary) / 0.1);
+  }
+
+  .elegant-text {
+    color: hsl(var(--foreground));
+    font-weight: 400;
+    letter-spacing: -0.01em;
   }
 }
