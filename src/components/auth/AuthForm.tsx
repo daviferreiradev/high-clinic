@@ -128,8 +128,8 @@ export const AuthForm = () => {
                             <span className="gradient-text">HighClinic</span>
                         </h1>
                         <p className="text-xl text-muted-foreground">
-                            A plataforma completa para clínicas de harmonização
-                            facial e corporal
+                            A plataforma completa para clínicas e consultórios
+                            de profissionais da área da saúde.
                         </p>
                     </div>
 
