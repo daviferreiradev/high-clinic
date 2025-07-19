@@ -246,17 +246,63 @@ Todas as cores DEVEM ser HSL.
   }
 
   ::-webkit-scrollbar-track {
-    background: hsl(var(--muted));
+    background: hsl(0 0% 94%);
     border-radius: 4px;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: hsl(var(--primary) / 0.3);
+    background: hsl(0 0% 70%);
     border-radius: 4px;
+    border: 1px solid hsl(0 0% 85%);
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--primary) / 0.5);
+    background: hsl(0 0% 60%);
+  }
+
+  /* Scrollbar para modo escuro */
+  .dark ::-webkit-scrollbar-track {
+    background: hsl(0 0% 15%);
+  }
+
+  .dark ::-webkit-scrollbar-thumb {
+    background: hsl(0 0% 45%);
+    border: 1px solid hsl(0 0% 30%);
+  }
+
+  .dark ::-webkit-scrollbar-thumb:hover {
+    background: hsl(0 0% 55%);
+  }
+
+  /* Scrollbar horizontal personalizada para Kanban e outras áreas específicas */
+  .custom-horizontal-scroll::-webkit-scrollbar {
+    height: 6px;
+  }
+
+  .custom-horizontal-scroll::-webkit-scrollbar-track {
+    background: hsl(0 0% 96%);
+    border-radius: 3px;
+  }
+
+  .custom-horizontal-scroll::-webkit-scrollbar-thumb {
+    background: hsl(0 0% 65%);
+    border-radius: 3px;
+  }
+
+  .custom-horizontal-scroll::-webkit-scrollbar-thumb:hover {
+    background: hsl(0 0% 55%);
+  }
+
+  .dark .custom-horizontal-scroll::-webkit-scrollbar-track {
+    background: hsl(0 0% 18%);
+  }
+
+  .dark .custom-horizontal-scroll::-webkit-scrollbar-thumb {
+    background: hsl(0 0% 50%);
+  }
+
+  .dark .custom-horizontal-scroll::-webkit-scrollbar-thumb:hover {
+    background: hsl(0 0% 60%);
   }
 
   /* Estilos adicionais para elementos dourados */
