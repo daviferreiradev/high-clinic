@@ -247,27 +247,33 @@ export default function WhatsAppTest() {
       // Carregar SDK do Facebook
       await loadFacebookSDK();
       
-      // Configurar o SDK com as configurações da Meta de julho 2025
+      // CORREÇÃO: garantir que usamos exatamente a mesma URL que o backend
+      const redirectUri = 'https://high-clinic.lovable.app/whatsapp-test';
+      
+      console.log('=== FRONTEND DEBUG INFO ===');
+      console.log('redirect_uri (FIXED):', redirectUri);
+      console.log('window.location.origin:', window.location.origin);
+      console.log('============================');
+      
+      // Configurar o SDK com as configurações da Meta
       window.FB.init({
         appId: '1389467498827239', // App ID do Facebook
-        version: 'v20.0', // Versão mais recente da API
+        version: 'v18.0',
         xfbml: true
       });
       
-      // Iniciar fluxo do Embedded Signup com response_type: 'code'
+      // Iniciar fluxo do Embedded Signup
       window.FB.login((response: any) => {
         console.log('Facebook login response:', response);
         
         if (response.status === 'connected') {
-          // Para response_type: 'code', o código vem em response.authResponse.code
-          // Para response_type: 'token', o token vem em response.authResponse.accessToken
-          const code = response.authResponse.code || response.authResponse.accessToken;
+          const code = response.authResponse.code;
           
           if (code) {
-            console.log('Received code/token:', code);
+            console.log('Received code:', code.substring(0, 20) + '...');
             handleEmbeddedSignupCallback(code);
           } else {
-            console.error('No code or token received in response:', response);
+            console.error('No code received in response:', response);
             toast({
               title: "Erro na autorização",
               description: "Não foi possível obter o código de autorização.",
@@ -286,7 +292,7 @@ export default function WhatsAppTest() {
       }, {
         scope: 'whatsapp_business_management,whatsapp_business_messaging',
         response_type: 'code',
-        redirect_uri: window.location.origin + '/whatsapp-test'
+        redirect_uri: redirectUri
       });
     } catch (error) {
       console.error('Error initiating embedded signup:', error);

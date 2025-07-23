@@ -44,15 +44,18 @@ serve(async (req) => {
         })
       }
 
-      // Definir o redirect_uri (deve ser EXATAMENTE o mesmo usado no frontend)
-      // O frontend usa window.location.origin + '/whatsapp-test'
-      const origin = req.headers.get('origin') || 'https://high-clinic.lovable.app'
-      const redirectUri = `${origin}/whatsapp-test`
+      // CORREÇÃO DEFINITIVA: usar exatamente a mesma URL que o frontend
+      // O frontend usa: window.location.origin + '/whatsapp-test'
+      // Para https://high-clinic.lovable.app, isso resulta em: https://high-clinic.lovable.app/whatsapp-test
+      const redirectUri = 'https://high-clinic.lovable.app/whatsapp-test'
       
-      console.log('Attempting to exchange code for access token...')
+      console.log('=== OAUTH DEBUG INFO ===')
       console.log('APP_ID:', APP_ID)
-      console.log('redirect_uri:', redirectUri)
+      console.log('redirect_uri (FIXED):', redirectUri)
+      console.log('code received:', code.substring(0, 20) + '...')
       console.log('code length:', code.length)
+      console.log('request origin:', req.headers.get('origin'))
+      console.log('========================')
       
       // Exchange code for access token
       const tokenResponse = await fetch(`https://graph.facebook.com/v18.0/oauth/access_token`, {
@@ -77,7 +80,12 @@ serve(async (req) => {
         return new Response(JSON.stringify({ 
           error: 'Failed to get access token', 
           details: tokenData,
-          facebook_error: tokenData.error
+          facebook_error: tokenData.error,
+          debug_info: {
+            app_id: APP_ID,
+            redirect_uri: redirectUri,
+            code_length: code.length
+          }
         }), { 
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
