@@ -1,3 +1,4 @@
+
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
@@ -27,11 +28,29 @@ serve(async (req) => {
       const { code, user_id } = body
       
       if (!code || !user_id) {
+        console.error('Missing required parameters:', { code: !!code, user_id: !!user_id })
         return new Response(JSON.stringify({ error: 'Missing code or user_id' }), { 
           status: 400, 
           headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
         })
       }
+
+      // Verificar se as credenciais do Facebook estão configuradas
+      if (!APP_ID || !APP_SECRET) {
+        console.error('Facebook credentials not configured:', { APP_ID: !!APP_ID, APP_SECRET: !!APP_SECRET })
+        return new Response(JSON.stringify({ error: 'Facebook credentials not configured' }), { 
+          status: 500, 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+        })
+      }
+
+      // Definir o redirect_uri (deve ser o mesmo usado no frontend)
+      const redirectUri = `${req.headers.get('origin') || 'https://1dec069b-e11a-43c8-8e5f-abfca216ce8c.lovableproject.com'}/whatsapp-test`
+      
+      console.log('Attempting to exchange code for access token...')
+      console.log('APP_ID:', APP_ID)
+      console.log('redirect_uri:', redirectUri)
+      console.log('code length:', code.length)
       
       // Exchange code for access token
       const tokenResponse = await fetch(`https://graph.facebook.com/v18.0/oauth/access_token`, {
@@ -43,23 +62,33 @@ serve(async (req) => {
           client_id: APP_ID,
           client_secret: APP_SECRET,
           code: code,
+          redirect_uri: redirectUri
         }),
       })
       
       const tokenData = await tokenResponse.json()
+      console.log('Token response status:', tokenResponse.status)
       console.log('Token response:', tokenData)
       
       if (!tokenData.access_token) {
         console.error('No access token received:', tokenData)
-        return new Response(JSON.stringify({ error: 'Failed to get access token', details: tokenData }), { 
+        return new Response(JSON.stringify({ 
+          error: 'Failed to get access token', 
+          details: tokenData,
+          facebook_error: tokenData.error
+        }), { 
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         })
       }
+
+      console.log('Access token obtained successfully')
       
       // Get WhatsApp Business Account info
+      console.log('Fetching WhatsApp Business Account info...')
       const accountResponse = await fetch(`https://graph.facebook.com/v18.0/me/accounts?access_token=${tokenData.access_token}`)
       const accountData = await accountResponse.json()
+      console.log('Account response status:', accountResponse.status)
       console.log('Account data:', accountData)
       
       // Get WhatsApp Business Account ID
@@ -68,19 +97,30 @@ serve(async (req) => {
         // Get the first business account
         const businessAccount = accountData.data[0]
         businessAccountId = businessAccount.id
+        console.log('Business Account ID found:', businessAccountId)
+      } else {
+        console.log('No business accounts found')
       }
       
       // Get phone numbers
-      const phoneResponse = await fetch(`https://graph.facebook.com/v18.0/${businessAccountId}/phone_numbers?access_token=${tokenData.access_token}`)
-      const phoneData = await phoneResponse.json()
-      console.log('Phone data:', phoneData)
-      
       let phoneNumberId = null
-      if (phoneData.data && phoneData.data.length > 0) {
-        phoneNumberId = phoneData.data[0].id
+      if (businessAccountId) {
+        console.log('Fetching phone numbers for business account:', businessAccountId)
+        const phoneResponse = await fetch(`https://graph.facebook.com/v18.0/${businessAccountId}/phone_numbers?access_token=${tokenData.access_token}`)
+        const phoneData = await phoneResponse.json()
+        console.log('Phone response status:', phoneResponse.status)
+        console.log('Phone data:', phoneData)
+        
+        if (phoneData.data && phoneData.data.length > 0) {
+          phoneNumberId = phoneData.data[0].id
+          console.log('Phone Number ID found:', phoneNumberId)
+        } else {
+          console.log('No phone numbers found')
+        }
       }
       
       // Save configuration to database
+      console.log('Saving configuration to database...')
       const { data: settings, error: upsertError } = await supabase
         .from('whatsapp_settings')
         .upsert({
@@ -105,23 +145,42 @@ serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
         })
       }
+
+      console.log('Configuration saved successfully')
       
       // Configure webhook
-      await configureWebhook(businessAccountId, tokenData.access_token)
+      if (businessAccountId) {
+        console.log('Configuring webhook...')
+        try {
+          await configureWebhook(businessAccountId, tokenData.access_token)
+          console.log('Webhook configured successfully')
+        } catch (webhookError) {
+          console.error('Error configuring webhook:', webhookError)
+          // Continue even if webhook configuration fails
+        }
+      }
       
       return new Response(JSON.stringify({ 
         success: true, 
         business_account_id: businessAccountId,
-        phone_number_id: phoneNumberId 
+        phone_number_id: phoneNumberId,
+        message: 'WhatsApp Business conectado com sucesso!'
       }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })
     }
     
-    return new Response('Method not allowed', { status: 405 })
+    return new Response('Method not allowed', { 
+      status: 405,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+    })
   } catch (error) {
     console.error('OAuth error:', error)
-    return new Response(JSON.stringify({ error: 'Internal server error', details: error.message }), { 
+    return new Response(JSON.stringify({ 
+      error: 'Internal server error', 
+      details: error.message,
+      stack: error.stack
+    }), { 
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     })
