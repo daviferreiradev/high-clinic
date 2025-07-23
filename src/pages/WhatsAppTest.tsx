@@ -247,33 +247,27 @@ export default function WhatsAppTest() {
       // Carregar SDK do Facebook
       await loadFacebookSDK();
       
-      // CORREÇÃO: garantir que usamos exatamente a mesma URL que o backend
-      const redirectUri = 'https://high-clinic.lovable.app/whatsapp-test';
-      
-      console.log('=== FRONTEND DEBUG INFO ===');
-      console.log('redirect_uri (FIXED):', redirectUri);
-      console.log('window.location.origin:', window.location.origin);
-      console.log('============================');
-      
-      // Configurar o SDK com as configurações da Meta
+      // Configurar o SDK com as configurações da Meta de julho 2025
       window.FB.init({
         appId: '1389467498827239', // App ID do Facebook
-        version: 'v18.0',
+        version: 'v20.0', // Versão mais recente da API
         xfbml: true
       });
       
-      // Iniciar fluxo do Embedded Signup
+      // Iniciar fluxo do Embedded Signup com response_type: 'code'
       window.FB.login((response: any) => {
         console.log('Facebook login response:', response);
         
         if (response.status === 'connected') {
-          const code = response.authResponse.code;
+          // Para response_type: 'code', o código vem em response.authResponse.code
+          // Para response_type: 'token', o token vem em response.authResponse.accessToken
+          const code = response.authResponse.code || response.authResponse.accessToken;
           
           if (code) {
-            console.log('Received code:', code.substring(0, 20) + '...');
+            console.log('Received code/token:', code);
             handleEmbeddedSignupCallback(code);
           } else {
-            console.error('No code received in response:', response);
+            console.error('No code or token received in response:', response);
             toast({
               title: "Erro na autorização",
               description: "Não foi possível obter o código de autorização.",
@@ -292,7 +286,7 @@ export default function WhatsAppTest() {
       }, {
         scope: 'whatsapp_business_management,whatsapp_business_messaging',
         response_type: 'code',
-        redirect_uri: redirectUri
+        redirect_uri: window.location.origin + '/whatsapp-test'
       });
     } catch (error) {
       console.error('Error initiating embedded signup:', error);
@@ -307,14 +301,21 @@ export default function WhatsAppTest() {
 
   const handleEmbeddedSignupCallback = async (code: string) => {
     if (!user) return;
-    
+
     setConfigLoading(true);
-    
+
     try {
       console.log('Sending code to whatsapp-oauth:', code);
-      
+
+      // Define a redirectUri para garantir que seja idêntica à usada no login
+      const redirectUri = window.location.origin + '/whatsapp-test';
+
       const { data, error } = await supabase.functions.invoke('whatsapp-oauth', {
-        body: { code, user_id: user.id }
+        body: {
+          code: code,
+          user_id: user.id,
+          redirectUri: redirectUri // <-- CORREÇÃO: Envia a URI para o backend
+        }
       });
       
       if (error) {
