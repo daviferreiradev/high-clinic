@@ -9,6 +9,7 @@ import {
   DndContext, 
   DragEndEvent, 
   DragStartEvent,
+  DragOverlay,
   useSensor,
   useSensors,
   PointerSensor,
@@ -64,7 +65,7 @@ export const KanbanBoard = ({ onGetStarted, whatsappConnected = false }: KanbanB
     queryKey: ['leads'],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('leads')
+        .from('deals')
         .select('*')
         .eq('user_id', user?.id)
         .order('created_at', { ascending: false });
@@ -79,7 +80,7 @@ export const KanbanBoard = ({ onGetStarted, whatsappConnected = false }: KanbanB
     queryKey: ['columns'],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('columns')
+        .from('pipeline_columns')
         .select('*')
         .eq('user_id', user?.id)
         .order('order_position', { ascending: true });
@@ -108,13 +109,12 @@ export const KanbanBoard = ({ onGetStarted, whatsappConnected = false }: KanbanB
     try {
       for (const column of defaultColumns) {
         await supabase
-          .from('columns')
+          .from('pipeline_columns')
           .insert({
             user_id: user?.id,
             name: column.name,
-            status: column.status,
             color: column.color,
-            order_position: column.order_position
+            position: column.order_position
           });
       }
       queryClient.invalidateQueries({ queryKey: ['columns'] });
@@ -136,13 +136,13 @@ export const KanbanBoard = ({ onGetStarted, whatsappConnected = false }: KanbanB
     const newColumnId = over.id as string;
     
     try {
-      await supabase
-        .from('leads')
-        .update({ 
-          status: newColumnId,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', leadId);
+        await supabase
+          .from('deals')
+          .update({ 
+            status: newColumnId,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', leadId);
       
       queryClient.invalidateQueries({ queryKey: ['leads'] });
       
@@ -176,7 +176,7 @@ export const KanbanBoard = ({ onGetStarted, whatsappConnected = false }: KanbanB
     try {
       if (selectedLead) {
         await supabase
-          .from('leads')
+          .from('deals')
           .update({
             ...leadData,
             updated_at: new Date().toISOString()
@@ -184,7 +184,7 @@ export const KanbanBoard = ({ onGetStarted, whatsappConnected = false }: KanbanB
           .eq('id', selectedLead.id);
       } else {
         await supabase
-          .from('leads')
+          .from('deals')
           .insert({
             ...leadData,
             user_id: user?.id,
@@ -291,7 +291,7 @@ export const KanbanBoard = ({ onGetStarted, whatsappConnected = false }: KanbanB
             <KanbanColumn
               key={column.id}
               column={column}
-              leads={leads.filter(lead => lead.status === column.status)}
+              leads={leads.filter(lead => lead.status === column.name)}
               onLeadClick={handleLeadClick}
             />
           ))}
@@ -306,9 +306,8 @@ export const KanbanBoard = ({ onGetStarted, whatsappConnected = false }: KanbanB
 
       {showLeadModal && (
         <LeadModal
-          lead={selectedLead}
+          deal={selectedLead}
           onClose={handleCloseModal}
-          onSave={handleSaveLead}
         />
       )}
     </div>

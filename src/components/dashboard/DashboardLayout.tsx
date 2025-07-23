@@ -33,11 +33,11 @@ export const DashboardLayout = () => {
   const [selectedConversation, setSelectedConversation] = useState<string | null>(null);
   const [whatsappConnected, setWhatsappConnected] = useState(false);
 
-  const { data: leads = [], isLoading: leadsLoading } = useQuery({
-    queryKey: ['leads'],
+  const { data: deals = [], isLoading: dealsLoading } = useQuery({
+    queryKey: ['deals'],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('leads')
+        .from('deals')
         .select('*')
         .eq('user_id', user?.id)
         .order('created_at', { ascending: false });
@@ -49,13 +49,13 @@ export const DashboardLayout = () => {
   });
 
   const { data: columns = [], isLoading: columnsLoading } = useQuery({
-    queryKey: ['columns'],
+    queryKey: ['pipeline_columns'],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('columns')
+        .from('pipeline_columns')
         .select('*')
         .eq('user_id', user?.id)
-        .order('order_position', { ascending: true });
+        .order('position', { ascending: true });
       
       if (error) throw error;
       return data || [];
@@ -119,10 +119,10 @@ export const DashboardLayout = () => {
     return <WhatsAppOnboarding onComplete={handleOnboardingComplete} />;
   }
 
-  const totalLeads = leads.length;
-  const newLeads = leads.filter(lead => lead.status === 'new').length;
-  const inProgress = leads.filter(lead => lead.status === 'in_progress').length;
-  const closedLeads = leads.filter(lead => lead.status === 'closed').length;
+  const totalDeals = deals.length;
+  const newDeals = deals.filter(deal => deal.status === 'open').length;
+  const inProgress = deals.filter(deal => deal.status === 'negotiation').length;
+  const closedDeals = deals.filter(deal => deal.status === 'closed').length;
 
   return (
     <div className="min-h-screen bg-gradient-background">
@@ -180,12 +180,12 @@ export const DashboardLayout = () => {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total de Leads</CardTitle>
+              <CardTitle className="text-sm font-medium">Total de Negócios</CardTitle>
               <Users className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{totalLeads}</div>
-              {totalLeads === 0 && !whatsappConnected && (
+              <div className="text-2xl font-bold">{totalDeals}</div>
+              {totalDeals === 0 && !whatsappConnected && (
                 <div className="mt-2 space-y-2">
                   <div className="flex items-center space-x-2 text-xs text-muted-foreground">
                     <AlertCircle className="w-3 h-3" />
@@ -211,7 +211,7 @@ export const DashboardLayout = () => {
               <Clock className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{newLeads}</div>
+              <div className="text-2xl font-bold">{newDeals}</div>
             </CardContent>
           </Card>
 
@@ -231,7 +231,7 @@ export const DashboardLayout = () => {
               <CheckCircle className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{closedLeads}</div>
+              <div className="text-2xl font-bold">{closedDeals}</div>
             </CardContent>
           </Card>
         </div>
@@ -241,7 +241,7 @@ export const DashboardLayout = () => {
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-semibold">Pipeline de Vendas</h2>
             <div className="flex items-center space-x-2">
-              <ConversationsList onOpenChat={handleOpenChat} />
+              <ConversationsList />
               {whatsappConnected && (
                 <Button
                   variant="outline"
@@ -265,7 +265,7 @@ export const DashboardLayout = () => {
       {/* Chat Window */}
       {showChat && (
         <ChatWindow 
-          conversationId={selectedConversation}
+          contact={null}
           onClose={handleCloseChat}
         />
       )}
