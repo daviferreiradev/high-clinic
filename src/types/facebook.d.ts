@@ -1,3 +1,4 @@
+
 declare global {
   interface Window {
     FB: {
@@ -11,6 +12,7 @@ declare global {
         options?: {
           scope?: string;
           response_type?: string;
+          redirect_uri?: string;
           config_id?: string;
           override_default_response_type?: boolean;
           extras?: {

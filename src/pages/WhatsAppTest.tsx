@@ -254,13 +254,28 @@ export default function WhatsAppTest() {
         xfbml: true
       });
       
-      // Iniciar fluxo do Embedded Signup
+      // Iniciar fluxo do Embedded Signup com response_type: 'code'
       window.FB.login((response: any) => {
         console.log('Facebook login response:', response);
         
         if (response.status === 'connected') {
-          handleEmbeddedSignupCallback(response.authResponse.accessToken);
+          // Para response_type: 'code', o código vem em response.authResponse.code
+          // Para response_type: 'token', o token vem em response.authResponse.accessToken
+          const code = response.authResponse.code || response.authResponse.accessToken;
+          
+          if (code) {
+            console.log('Received code/token:', code);
+            handleEmbeddedSignupCallback(code);
+          } else {
+            console.error('No code or token received in response:', response);
+            toast({
+              title: "Erro na autorização",
+              description: "Não foi possível obter o código de autorização.",
+              variant: "destructive",
+            });
+          }
         } else {
+          console.error('Facebook login failed:', response);
           toast({
             title: "Erro na conexão",
             description: "Não foi possível conectar com o Facebook. Tente novamente.",
@@ -270,7 +285,8 @@ export default function WhatsAppTest() {
         setConfigLoading(false);
       }, {
         scope: 'whatsapp_business_management,whatsapp_business_messaging',
-        response_type: 'token'
+        response_type: 'code',
+        redirect_uri: window.location.origin + '/whatsapp-test'
       });
     } catch (error) {
       console.error('Error initiating embedded signup:', error);
@@ -289,11 +305,16 @@ export default function WhatsAppTest() {
     setConfigLoading(true);
     
     try {
+      console.log('Sending code to whatsapp-oauth:', code);
+      
       const { data, error } = await supabase.functions.invoke('whatsapp-oauth', {
         body: { code, user_id: user.id }
       });
       
-      if (error) throw error;
+      if (error) {
+        console.error('OAuth callback error:', error);
+        throw error;
+      }
       
       console.log('OAuth callback success:', data);
       
