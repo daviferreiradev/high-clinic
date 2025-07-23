@@ -34,6 +34,11 @@ interface Contact {
   created_at: string;
 }
 
+interface PublicCredentials {
+  facebook_app_id: string;
+  webhook_url: string;
+}
+
 export default function WhatsAppTest() {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -47,15 +52,19 @@ export default function WhatsAppTest() {
   const [whatsappSettings, setWhatsappSettings] = useState<any>(null);
   const [showConfig, setShowConfig] = useState(false);
   const [configLoading, setConfigLoading] = useState(false);
+  const [publicCredentials, setPublicCredentials] = useState<PublicCredentials | null>(null);
   const [formData, setFormData] = useState({
     access_token: '',
     phone_number_id: '',
     business_account_id: '',
     app_id: '',
-    webhook_url: 'https://apmsbgwnnmbdzphrhmgf.supabase.co/functions/v1/whatsapp-webhook'
+    webhook_url: ''
   });
 
   useEffect(() => {
+    // Fetch public credentials
+    fetchPublicCredentials();
+    
     if (user) {
       fetchWhatsAppSettings();
       fetchContacts();
@@ -90,6 +99,29 @@ export default function WhatsAppTest() {
       };
     }
   }, [user]);
+
+  const fetchPublicCredentials = async () => {
+    try {
+      const response = await supabase.functions.invoke('get-public-credentials');
+      
+      if (response.error) {
+        console.error('Error fetching public credentials:', response.error);
+        return;
+      }
+      
+      setPublicCredentials(response.data as PublicCredentials);
+      
+      // Update form data with webhook URL from credentials
+      if (response.data?.webhook_url) {
+        setFormData(prev => ({
+          ...prev,
+          webhook_url: response.data.webhook_url
+        }));
+      }
+    } catch (error) {
+      console.error('Error fetching public credentials:', error);
+    }
+  };
 
   const fetchWhatsAppSettings = async () => {
     if (!user) return;
@@ -241,6 +273,15 @@ export default function WhatsAppTest() {
   };
 
   const initiateEmbeddedSignup = async () => {
+    if (!publicCredentials?.facebook_app_id) {
+      toast({
+        title: "Erro na configuração",
+        description: "Não foi possível carregar as credenciais necessárias.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     setConfigLoading(true);
     
     try {
@@ -249,7 +290,7 @@ export default function WhatsAppTest() {
       
       // Configurar o SDK com as configurações da Meta de julho 2025
       window.FB.init({
-        appId: '1389467498827239', // App ID do Facebook
+        appId: publicCredentials.facebook_app_id, // Usando o App ID do backend
         version: 'v20.0', // Versão mais recente da API
         xfbml: true
       });
@@ -286,7 +327,7 @@ export default function WhatsAppTest() {
       }, {
         scope: 'whatsapp_business_management,whatsapp_business_messaging',
         response_type: 'code',
-        redirect_uri: window.location.origin + '/whatsapp-test'
+        redirect_uri: 'https://high-clinic.lovable.app/whatsapp-test'
       });
     } catch (error) {
       console.error('Error initiating embedded signup:', error);
@@ -307,14 +348,11 @@ export default function WhatsAppTest() {
     try {
       console.log('Sending code to whatsapp-oauth:', code);
 
-      // Define a redirectUri para garantir que seja idêntica à usada no login
-      const redirectUri = window.location.origin + '/whatsapp-test';
-
       const { data, error } = await supabase.functions.invoke('whatsapp-oauth', {
         body: {
           code: code,
           user_id: user.id,
-          redirectUri: redirectUri // <-- CORREÇÃO: Envia a URI para o backend
+          redirectUri: 'https://high-clinic.lovable.app/whatsapp-test'
         }
       });
       
@@ -411,10 +449,10 @@ export default function WhatsAppTest() {
         phone_number_id: whatsappSettings.phone_number_id || '',
         business_account_id: whatsappSettings.business_account_id || '',
         app_id: whatsappSettings.app_id || '',
-        webhook_url: whatsappSettings.webhook_url || formData.webhook_url
+        webhook_url: whatsappSettings.webhook_url || (publicCredentials?.webhook_url || '')
       });
     }
-  }, [whatsappSettings]);
+  }, [whatsappSettings, publicCredentials]);
 
   return (
     <div className="min-h-screen bg-background">

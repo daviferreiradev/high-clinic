@@ -11,6 +11,13 @@ const supabase = createClient(
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 )
 
+// Get webhook verify token from environment variable
+const WEBHOOK_VERIFY_TOKEN = Deno.env.get('WHATSAPP_VERIFY_TOKEN');
+
+if (!WEBHOOK_VERIFY_TOKEN) {
+  console.error('WHATSAPP_VERIFY_TOKEN environment variable is not set');
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders })
@@ -26,14 +33,16 @@ serve(async (req) => {
       const challenge = url.searchParams.get('hub.challenge')
       
       console.log('Webhook verification:', { mode, token, challenge })
+      console.log('Expected token:', WEBHOOK_VERIFY_TOKEN)
       
-      if (mode === 'subscribe' && token === Deno.env.get('WHATSAPP_VERIFY_TOKEN')) {
+      if (mode === 'subscribe' && token === WEBHOOK_VERIFY_TOKEN) {
         console.log('Webhook verified successfully')
         return new Response(challenge, { 
           headers: { 'Content-Type': 'text/plain' } 
         })
       }
       
+      console.error('Verification failed: token mismatch or invalid mode')
       return new Response('Verification failed', { status: 403 })
     }
     

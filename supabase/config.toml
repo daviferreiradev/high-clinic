@@ -1,13 +1,8 @@
+
+# This file is used to configure your Supabase project.
+# It contains your project ID and a list of functions.
+# Learn more: https://supabase.com/docs/guides/functions/config
 project_id = "apmsbgwnnmbdzphrhmgf"
-
-[auth]
-enabled = true
-
-[database]
-enabled = true
-
-[edge_functions]
-enabled = true
 
 [functions.whatsapp-webhook]
 verify_jwt = false
@@ -18,8 +13,5 @@ verify_jwt = false
 [functions.whatsapp-send]
 verify_jwt = false
 
-[realtime]
-enabled = true
-
-[storage]
-enabled = true
+[functions.get-public-credentials]
+verify_jwt = false
