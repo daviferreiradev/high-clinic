@@ -44,8 +44,10 @@ serve(async (req) => {
         })
       }
 
-      // Definir o redirect_uri (deve ser o mesmo usado no frontend)
-      const redirectUri = `${req.headers.get('origin') || 'https://1dec069b-e11a-43c8-8e5f-abfca216ce8c.lovableproject.com'}/whatsapp-test`
+      // Definir o redirect_uri (deve ser EXATAMENTE o mesmo usado no frontend)
+      // O frontend usa window.location.origin + '/whatsapp-test'
+      const origin = req.headers.get('origin') || 'https://high-clinic.lovable.app'
+      const redirectUri = `${origin}/whatsapp-test`
       
       console.log('Attempting to exchange code for access token...')
       console.log('APP_ID:', APP_ID)
