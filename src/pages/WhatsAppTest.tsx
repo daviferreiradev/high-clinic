@@ -326,9 +326,19 @@ export default function WhatsAppTest() {
         setConfigLoading(false);
       }, {
         scope: 'whatsapp_business_management,whatsapp_business_messaging',
-        response_type: 'code',
         redirect_uri: 'https://high-clinic.lovable.app/whatsapp-test',
-        config_id: '4387892931440915'
+        config_id: '4387892931440915',
+        override_default_response_type: true,
+        extras: {
+          setup: {
+            currency: 'BRL',
+            business_config: {
+              business: {
+                name: 'High Clinic'
+              }
+            }
+          }
+        }
       });
     } catch (error) {
       console.error('Error initiating embedded signup:', error);
