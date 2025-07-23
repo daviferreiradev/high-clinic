@@ -249,7 +249,7 @@ export default function WhatsAppTest() {
       
       // Configurar o SDK com as configurações da Meta de julho 2025
       window.FB.init({
-        appId: '563089436547671', // App ID do Facebook
+        appId: '1389467498827239', // App ID do Facebook
         version: 'v20.0', // Versão mais recente da API
         xfbml: true
       });
