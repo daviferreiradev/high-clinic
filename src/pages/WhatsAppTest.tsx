@@ -259,7 +259,7 @@ export default function WhatsAppTest() {
         console.log('Facebook login response:', response);
         
         if (response.status === 'connected') {
-          handleEmbeddedSignupCallback(response.authResponse.code);
+          handleEmbeddedSignupCallback(response.authResponse.accessToken);
         } else {
           toast({
             title: "Erro na conexão",
@@ -269,14 +269,8 @@ export default function WhatsAppTest() {
         }
         setConfigLoading(false);
       }, {
-        config_id: '1588250595418862', // Config ID do Embedded Signup
-        response_type: 'code',
-        override_default_response_type: true,
-        extras: {
-          setup: {},
-          featureType: '',
-          sessionInfoVersion: '3'
-        }
+        scope: 'whatsapp_business_management,whatsapp_business_messaging',
+        response_type: 'token'
       });
     } catch (error) {
       console.error('Error initiating embedded signup:', error);

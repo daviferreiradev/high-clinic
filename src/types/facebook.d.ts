@@ -9,8 +9,9 @@ declare global {
       login: (
         callback: (response: any) => void,
         options?: {
-          config_id?: string;
+          scope?: string;
           response_type?: string;
+          config_id?: string;
           override_default_response_type?: boolean;
           extras?: {
             setup?: any;
