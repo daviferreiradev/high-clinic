@@ -27,7 +27,10 @@ serve(async (req) => {
       const { code, user_id } = body
       
       if (!code || !user_id) {
-        return new Response('Missing code or user_id', { status: 400 })
+        return new Response(JSON.stringify({ error: 'Missing code or user_id' }), { 
+          status: 400, 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+        })
       }
       
       // Exchange code for access token
@@ -48,7 +51,10 @@ serve(async (req) => {
       
       if (!tokenData.access_token) {
         console.error('No access token received:', tokenData)
-        return new Response('Failed to get access token', { status: 400 })
+        return new Response(JSON.stringify({ error: 'Failed to get access token', details: tokenData }), { 
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
       }
       
       // Get WhatsApp Business Account info
@@ -94,7 +100,10 @@ serve(async (req) => {
       
       if (upsertError) {
         console.error('Error saving WhatsApp settings:', upsertError)
-        return new Response('Error saving settings', { status: 500 })
+        return new Response(JSON.stringify({ error: 'Error saving settings', details: upsertError }), { 
+          status: 500,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+        })
       }
       
       // Configure webhook
@@ -112,7 +121,10 @@ serve(async (req) => {
     return new Response('Method not allowed', { status: 405 })
   } catch (error) {
     console.error('OAuth error:', error)
-    return new Response('Internal server error', { status: 500 })
+    return new Response(JSON.stringify({ error: 'Internal server error', details: error.message }), { 
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+    })
   }
 })
 
