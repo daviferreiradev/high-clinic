@@ -327,7 +327,8 @@ export default function WhatsAppTest() {
       }, {
         scope: 'whatsapp_business_management,whatsapp_business_messaging',
         response_type: 'code',
-        redirect_uri: 'https://high-clinic.lovable.app/whatsapp-test'
+        redirect_uri: 'https://high-clinic.lovable.app/whatsapp-test',
+        config_id: '4387892931440915'
       });
     } catch (error) {
       console.error('Error initiating embedded signup:', error);
