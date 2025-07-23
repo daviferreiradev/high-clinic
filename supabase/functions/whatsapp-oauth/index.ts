@@ -44,28 +44,30 @@ serve(async (req) => {
         })
       }
 
-      // CORREÇÃO DEFINITIVA: usar exatamente a mesma URL que o frontend
-      // O frontend usa: window.location.origin + '/whatsapp-test'
-      // Para https://high-clinic.lovable.app, isso resulta em: https://high-clinic.lovable.app/whatsapp-test
+      // CORREÇÃO: usar exatamente a mesma URL que o frontend
+      // Mantendo consistência: https://high-clinic.lovable.app/whatsapp-test
       const redirectUri = 'https://high-clinic.lovable.app/whatsapp-test'
       
-      console.log('=== OAUTH DEBUG INFO ===')
+      console.log('=== OAUTH DEBUG INFO (Meta v22.0 Format) ===')
       console.log('APP_ID:', APP_ID)
-      console.log('redirect_uri (FIXED):', redirectUri)
+      console.log('redirect_uri (CONSISTENT):', redirectUri)
       console.log('code received:', code.substring(0, 20) + '...')
       console.log('code length:', code.length)
-      console.log('request origin:', req.headers.get('origin'))
-      console.log('========================')
+      console.log('API version: v22.0')
+      console.log('Content-Type: application/json')
+      console.log('================================================')
       
-      // Exchange code for access token
-      const tokenResponse = await fetch(`https://graph.facebook.com/v18.0/oauth/access_token`, {
+      // CORREÇÃO: Seguir EXATAMENTE o exemplo oficial da Meta
+      // Usar v22.0, JSON format, e incluir grant_type
+      const tokenResponse = await fetch(`https://graph.facebook.com/v22.0/oauth/access_token`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
+          'Content-Type': 'application/json',
         },
-        body: new URLSearchParams({
+        body: JSON.stringify({
           client_id: APP_ID,
           client_secret: APP_SECRET,
+          grant_type: 'authorization_code',
           code: code,
           redirect_uri: redirectUri
         }),
@@ -73,7 +75,8 @@ serve(async (req) => {
       
       const tokenData = await tokenResponse.json()
       console.log('Token response status:', tokenResponse.status)
-      console.log('Token response:', tokenData)
+      console.log('Token response headers:', Object.fromEntries(tokenResponse.headers.entries()))
+      console.log('Token response data:', tokenData)
       
       if (!tokenData.access_token) {
         console.error('No access token received:', tokenData)
@@ -84,7 +87,9 @@ serve(async (req) => {
           debug_info: {
             app_id: APP_ID,
             redirect_uri: redirectUri,
-            code_length: code.length
+            code_length: code.length,
+            api_version: 'v22.0',
+            request_format: 'JSON with grant_type'
           }
         }), { 
           status: 400,
@@ -92,11 +97,11 @@ serve(async (req) => {
         })
       }
 
-      console.log('Access token obtained successfully')
+      console.log('✅ Access token obtained successfully')
       
       // Get WhatsApp Business Account info
       console.log('Fetching WhatsApp Business Account info...')
-      const accountResponse = await fetch(`https://graph.facebook.com/v18.0/me/accounts?access_token=${tokenData.access_token}`)
+      const accountResponse = await fetch(`https://graph.facebook.com/v22.0/me/accounts?access_token=${tokenData.access_token}`)
       const accountData = await accountResponse.json()
       console.log('Account response status:', accountResponse.status)
       console.log('Account data:', accountData)
@@ -116,7 +121,7 @@ serve(async (req) => {
       let phoneNumberId = null
       if (businessAccountId) {
         console.log('Fetching phone numbers for business account:', businessAccountId)
-        const phoneResponse = await fetch(`https://graph.facebook.com/v18.0/${businessAccountId}/phone_numbers?access_token=${tokenData.access_token}`)
+        const phoneResponse = await fetch(`https://graph.facebook.com/v22.0/${businessAccountId}/phone_numbers?access_token=${tokenData.access_token}`)
         const phoneData = await phoneResponse.json()
         console.log('Phone response status:', phoneResponse.status)
         console.log('Phone data:', phoneData)
@@ -156,14 +161,14 @@ serve(async (req) => {
         })
       }
 
-      console.log('Configuration saved successfully')
+      console.log('✅ Configuration saved successfully')
       
       // Configure webhook
       if (businessAccountId) {
         console.log('Configuring webhook...')
         try {
           await configureWebhook(businessAccountId, tokenData.access_token)
-          console.log('Webhook configured successfully')
+          console.log('✅ Webhook configured successfully')
         } catch (webhookError) {
           console.error('Error configuring webhook:', webhookError)
           // Continue even if webhook configuration fails
@@ -202,7 +207,7 @@ async function configureWebhook(businessAccountId: string, accessToken: string) 
     const webhookUrl = `${Deno.env.get('SUPABASE_URL')}/functions/v1/whatsapp-webhook`
     
     // Subscribe to webhooks
-    const subscriptionResponse = await fetch(`https://graph.facebook.com/v18.0/${businessAccountId}/subscribed_apps`, {
+    const subscriptionResponse = await fetch(`https://graph.facebook.com/v22.0/${businessAccountId}/subscribed_apps`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
