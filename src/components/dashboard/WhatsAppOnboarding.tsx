@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { CheckCircle, MessageSquare, Smartphone, Settings, Loader2, AlertCircle } from 'lucide-react';
+import { CheckCircle, MessageSquare, Smartphone, Settings, Loader2, AlertCircle, ExternalLink, TestTube } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -20,6 +20,7 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'disconnected' | 'connecting' | 'connected'>('disconnected');
+  const [connectionType, setConnectionType] = useState<'official' | 'test' | null>(null);
   
   // Formulário de configuração manual
   const [formData, setFormData] = useState({
@@ -34,16 +35,16 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
     {
       id: 1,
       title: 'Bem-vindo ao Setup',
-      description: 'Vamos configurar sua conta do WhatsApp Business',
+      description: 'Escolha como conectar seu WhatsApp Business',
       icon: MessageSquare,
       color: 'text-secondary'
     },
     {
       id: 2,
-      title: 'Configuração Manual',
-      description: 'Configure sua conta usando as informações do Facebook Developer Dashboard',
-      icon: Smartphone,
-      color: 'text-accent'
+      title: 'Conectar WhatsApp',
+      description: connectionType === 'official' ? 'Conectando número oficial' : 'Configuração manual para teste',
+      icon: connectionType === 'official' ? Smartphone : TestTube,
+      color: connectionType === 'official' ? 'text-accent' : 'text-warning'
     },
     {
       id: 3,
@@ -167,13 +168,124 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
     }));
   };
 
+  const initiateEmbeddedSignup = async () => {
+    setLoading(true);
+    
+    try {
+      // Carregar SDK do Facebook
+      await loadFacebookSDK();
+      
+      // Configurar o SDK
+      window.FB.init({
+        appId: '563089436547671', // App ID do Facebook
+        version: 'v18.0',
+        xfbml: true
+      });
+      
+      // Iniciar fluxo do Embedded Signup
+      window.FB.login((response: any) => {
+        console.log('Facebook login response:', response);
+        
+        if (response.status === 'connected') {
+          handleEmbeddedSignupCallback(response.authResponse.code);
+        } else {
+          toast({
+            title: "Erro na conexão",
+            description: "Não foi possível conectar com o Facebook. Tente novamente.",
+            variant: "destructive",
+          });
+        }
+        setLoading(false);
+      }, {
+        config_id: '1588250595418862',
+        response_type: 'code',
+        override_default_response_type: true,
+        extras: {
+          setup: {},
+          featureType: '',
+          sessionInfoVersion: '3'
+        }
+      });
+    } catch (error) {
+      console.error('Error initiating embedded signup:', error);
+      toast({
+        title: "Erro na configuração",
+        description: "Falha ao iniciar conexão automática. Tente novamente.",
+        variant: "destructive",
+      });
+      setLoading(false);
+    }
+  };
+
+  const loadFacebookSDK = (): Promise<void> => {
+    return new Promise((resolve) => {
+      if (window.FB) {
+        resolve();
+        return;
+      }
+      
+      const script = document.createElement('script');
+      script.src = 'https://connect.facebook.net/pt_BR/sdk.js';
+      script.async = true;
+      script.defer = true;
+      script.crossOrigin = 'anonymous';
+      script.onload = () => resolve();
+      document.head.appendChild(script);
+    });
+  };
+
+  const handleEmbeddedSignupCallback = async (code: string) => {
+    if (!user) return;
+    
+    setConnectionStatus('connecting');
+    
+    try {
+      const { data, error } = await supabase.functions.invoke('whatsapp-oauth', {
+        body: { code, user_id: user.id }
+      });
+      
+      if (error) throw error;
+      
+      console.log('OAuth callback success:', data);
+      
+      setConnectionStatus('connected');
+      setCurrentStep(3);
+      
+      toast({
+        title: "Conectado com sucesso!",
+        description: "Seu número oficial do WhatsApp foi conectado.",
+      });
+      
+    } catch (error) {
+      console.error('Error in embedded signup callback:', error);
+      toast({
+        title: "Erro na configuração",
+        description: "Falha ao configurar WhatsApp. Tente novamente.",
+        variant: "destructive",
+      });
+      setConnectionStatus('disconnected');
+    }
+  };
+
   const handleNext = async () => {
     if (currentStep === 3) {
       onComplete();
       return;
     }
 
-    if (currentStep === 2) {
+    if (currentStep === 1) {
+      if (!connectionType) return;
+      
+      if (connectionType === 'official') {
+        setCurrentStep(2);
+        await initiateEmbeddedSignup();
+      } else {
+        setCurrentStep(2);
+      }
+      return;
+    }
+
+    if (currentStep === 2 && connectionType === 'test') {
       await saveConfiguration();
       return;
     }
@@ -244,29 +356,84 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
 
             {/* Step Content */}
             {currentStep === 1 && (
-              <div className="space-y-6">
+              <div className="space-y-8">
                 <div className="text-center space-y-4">
                   <h3 className="text-xl font-semibold">
-                    Configure seu WhatsApp Business
+                    Como você quer conectar seu WhatsApp?
                   </h3>
                   <p className="text-muted-foreground">
-                    Para começar a receber leads automaticamente, você precisa configurar sua conta do WhatsApp Business API.
+                    Escolha a opção que melhor se adequa às suas necessidades.
                   </p>
                 </div>
 
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                  <div className="flex items-start space-x-3">
-                    <AlertCircle className="w-5 h-5 text-blue-600 mt-0.5" />
-                    <div>
-                      <h4 className="font-medium text-blue-800">Modo Desenvolvimento</h4>
-                      <p className="text-sm text-blue-700">
-                        Esta é uma configuração manual para desenvolvimento. Você precisará ter acesso ao Facebook Developer Dashboard.
-                      </p>
-                    </div>
-                  </div>
+                {/* Opção Principal - Número Oficial */}
+                <div className="space-y-4">
+                  <Card 
+                    className={`cursor-pointer transition-all hover:shadow-md border-2 ${
+                      connectionType === 'official' 
+                        ? 'border-primary bg-primary/5' 
+                        : 'border-border hover:border-primary/50'
+                    }`}
+                    onClick={() => setConnectionType('official')}
+                  >
+                    <CardContent className="p-6">
+                      <div className="flex items-start space-x-4">
+                        <div className="bg-primary/10 p-3 rounded-full">
+                          <Smartphone className="w-6 h-6 text-primary" />
+                        </div>
+                        <div className="flex-1">
+                          <div className="flex items-center space-x-3 mb-2">
+                            <h4 className="text-lg font-semibold">Conectar Número Oficial do WhatsApp</h4>
+                            <Badge variant="default">Recomendado</Badge>
+                          </div>
+                          <p className="text-muted-foreground mb-3">
+                            Conecte automaticamente seu número oficial do WhatsApp Business através do Facebook. 
+                            Processo rápido e seguro com apenas alguns cliques.
+                          </p>
+                          <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+                            <ExternalLink className="w-4 h-4" />
+                            <span>Autorização via Facebook</span>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Opção Secundária - Número de Teste */}
+                  <Card 
+                    className={`cursor-pointer transition-all hover:shadow-md border-2 ${
+                      connectionType === 'test' 
+                        ? 'border-warning bg-warning/5' 
+                        : 'border-border hover:border-warning/50'
+                    }`}
+                    onClick={() => setConnectionType('test')}
+                  >
+                    <CardContent className="p-6">
+                      <div className="flex items-start space-x-4">
+                        <div className="bg-warning/10 p-3 rounded-full">
+                          <TestTube className="w-6 h-6 text-warning" />
+                        </div>
+                        <div className="flex-1">
+                          <div className="flex items-center space-x-3 mb-2">
+                            <h4 className="text-lg font-semibold">Ativar com Número de Teste</h4>
+                            <Badge variant="secondary">Desenvolvimento</Badge>
+                          </div>
+                          <p className="text-muted-foreground mb-3">
+                            Configure manualmente usando credenciais de teste do Facebook Developer Dashboard. 
+                            Ideal para desenvolvimento e demonstração.
+                          </p>
+                          <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+                            <Settings className="w-4 h-4" />
+                            <span>Configuração manual</span>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* Benefícios */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8">
                   <div className="text-center space-y-2 p-4 bg-muted/50 rounded-lg">
                     <MessageSquare className="w-8 h-8 mx-auto text-secondary" />
                     <h4 className="font-medium">Leads Automáticos</h4>
@@ -292,7 +459,47 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
               </div>
             )}
 
-            {currentStep === 2 && (
+            {currentStep === 2 && connectionType === 'official' && (
+              <div className="space-y-6">
+                <div className="text-center space-y-4">
+                  <div className="bg-primary/10 p-4 rounded-full w-fit mx-auto">
+                    <Smartphone className="w-12 h-12 text-primary" />
+                  </div>
+                  <h3 className="text-xl font-semibold">
+                    Conectando com o Facebook
+                  </h3>
+                  <p className="text-muted-foreground">
+                    Uma janela do Facebook será aberta para você autorizar a conexão do seu WhatsApp Business.
+                  </p>
+                </div>
+
+                {connectionStatus === 'connecting' && (
+                  <div className="text-center space-y-4">
+                    <Loader2 className="w-8 h-8 animate-spin mx-auto text-primary" />
+                    <p className="text-muted-foreground">
+                      Processando autorização...
+                    </p>
+                  </div>
+                )}
+
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <div className="flex items-start space-x-3">
+                    <AlertCircle className="w-5 h-5 text-blue-600 mt-0.5" />
+                    <div>
+                      <h4 className="font-medium text-blue-800">Instruções</h4>
+                      <div className="text-sm text-blue-700 space-y-2 mt-2">
+                        <p>1. Clique em "Conectar" para abrir a janela do Facebook</p>
+                        <p>2. Faça login com sua conta do Facebook Business</p>
+                        <p>3. Selecione a conta do WhatsApp Business que deseja conectar</p>
+                        <p>4. Autorize as permissões necessárias</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {currentStep === 2 && connectionType === 'test' && (
               <div className="space-y-6">
                 <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
                   <h4 className="font-medium text-amber-800 mb-2">Instruções de Configuração</h4>
@@ -403,15 +610,27 @@ export const WhatsAppOnboarding = ({ onComplete }: WhatsAppOnboardingProps) => {
               </Button>
               <Button
                 onClick={handleNext}
-                disabled={loading || (currentStep === 2 && !isFormValid())}
+                disabled={
+                  loading || 
+                  (currentStep === 1 && !connectionType) ||
+                  (currentStep === 2 && connectionType === 'test' && !isFormValid())
+                }
               >
                 {loading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Salvando...
+                    {connectionType === 'official' ? 'Conectando...' : 'Salvando...'}
                   </>
                 ) : (
-                  currentStep === 3 ? 'Começar' : currentStep === 2 ? 'Salvar Configuração' : 'Próximo'
+                  currentStep === 3 
+                    ? 'Começar' 
+                    : currentStep === 2 && connectionType === 'test'
+                    ? 'Salvar Configuração'
+                    : currentStep === 2 && connectionType === 'official'
+                    ? 'Conectar'
+                    : connectionType
+                    ? 'Próximo'
+                    : 'Selecione uma opção'
                 )}
               </Button>
             </div>
