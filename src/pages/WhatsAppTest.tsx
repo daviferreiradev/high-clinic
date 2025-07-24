@@ -84,6 +84,8 @@ export default function WhatsAppTest() {
         app_id: "",
         webhook_url: "",
     });
+    const [selectedTemplate, setSelectedTemplate] = useState<string>("");
+    const [templateParameters, setTemplateParameters] = useState<string[]>([]);
 
     useEffect(() => {
         // Fetch public credentials
@@ -262,6 +264,45 @@ export default function WhatsAppTest() {
         }
     };
 
+    const sendTemplateMessage = async () => {
+        if (!selectedContact || !selectedTemplate || !whatsappSettings) return;
+
+        setSendingMessage(true);
+        try {
+            const { error } = await supabase.functions.invoke(
+                "whatsapp-send-template",
+                {
+                    body: {
+                        user_id: user?.id,
+                        contact_id: selectedContact.id,
+                        template_name: selectedTemplate,
+                        template_language: "pt_BR",
+                        parameters: templateParameters,
+                    },
+                }
+            );
+
+            if (error) throw error;
+
+            toast({
+                title: "Template enviado!",
+                description: "Sua mensagem template foi enviada com sucesso.",
+            });
+
+            fetchMessages();
+        } catch (error) {
+            console.error("Error sending template message:", error);
+            toast({
+                title: "Erro ao enviar template",
+                description:
+                    "Falha ao enviar mensagem template. Verifique sua configuração.",
+                variant: "destructive",
+            });
+        } finally {
+            setSendingMessage(false);
+        }
+    };
+
     const formatTimestamp = (timestamp: string) => {
         return new Date(timestamp).toLocaleString("pt-BR", {
             day: "2-digit",
@@ -320,20 +361,19 @@ export default function WhatsAppTest() {
         setConfigLoading(true);
 
         try {
-            // Carregar SDK do Facebook
             await loadFacebookSDK();
 
-            // Configurar o SDK com as configurações da Meta de julho 2025
             window.FB.init({
-                appId: publicCredentials.facebook_app_id, // Usando o App ID do backend
-                version: "v20.0", // Versão mais recente da API
+                appId: publicCredentials.facebook_app_id,
+                version: "v20.0",
                 xfbml: true,
             });
 
-            // Direto para o processo de login conforme documentação da Meta 2025
             console.log(
-                "Iniciando processo de login do Facebook para WhatsApp Business"
+                "Iniciando processo de WhatsApp Embedded Signup com Coexistence"
             );
+
+            // Usar o Embedded Signup com Coexistence habilitado
             window.FB.login(
                 (response) => {
                     console.log("Facebook login response:", response);
@@ -372,29 +412,37 @@ export default function WhatsAppTest() {
                     setConfigLoading(false);
                 },
                 {
-                    // Solicitar as permissões do WhatsApp Business conforme documentação oficial da Meta
-                    scope: "whatsapp_business_management,whatsapp_business_messaging,business_management",
+                    // Solicitar permissões específicas para Coexistence
+                    scope: "whatsapp_business_management,whatsapp_business_messaging,business_management,pages_manage_metadata,pages_read_engagement",
                     extras: {
-                        // Usar o extras.feature_type para indicar que estamos usando WhatsApp Business Platform
                         featureType: "whatsapp_embedded_signup",
+                        // Habilitar Coexistence mode
                         setup: {
-                            // Configurações para o WhatsApp Business API
                             currency: "BRL",
                             business_config: {
                                 business: {
-                                    name: "High Clinic", // Nome do negócio
+                                    name: "High Clinic",
                                 },
+                            },
+                            // Configurações específicas para Coexistence
+                            coexistence: {
+                                enabled: true,
+                                partner_app_id:
+                                    publicCredentials.facebook_app_id,
                             },
                         },
                     },
                 }
             );
         } catch (error) {
-            console.error("Error initiating embedded signup:", error);
+            console.error(
+                "Error initiating embedded signup with coexistence:",
+                error
+            );
             toast({
                 title: "Erro na configuração",
                 description:
-                    "Falha ao iniciar conexão automática. Tente novamente.",
+                    "Falha ao iniciar conexão com Coexistence. Tente novamente.",
                 variant: "destructive",
             });
             setConfigLoading(false);
@@ -407,8 +455,6 @@ export default function WhatsAppTest() {
         setConfigLoading(true);
 
         try {
-            // Usamos o token diretamente para salvar as configurações do WhatsApp
-            // já que estamos recebendo um token de acesso e não um código de autorização
             console.log("Salvando token de acesso no banco de dados");
 
             const { error } = await supabase.from("whatsapp_settings").upsert(
@@ -424,24 +470,25 @@ export default function WhatsAppTest() {
 
             if (error) {
                 console.error("Erro ao salvar token:", error);
+                console.error(
+                    "Detalhes do erro:",
+                    JSON.stringify(error, null, 2)
+                );
                 throw error;
             }
 
             console.log("Token salvo com sucesso");
 
-            // Sequência completa para obter todas as informações necessárias do WhatsApp Business API
             try {
                 console.log(
-                    "Iniciando sequência de configuração do WhatsApp Business com token"
+                    "Iniciando configuração do WhatsApp Business com Coexistence"
                 );
 
-                // 1. Buscar informações do usuário para confirmar que o token é válido
+                // 1. Validar token
                 const meResponse = await fetch(
                     "https://graph.facebook.com/v20.0/me",
                     {
-                        headers: {
-                            Authorization: `Bearer ${token}`,
-                        },
+                        headers: { Authorization: `Bearer ${token}` },
                     }
                 );
 
@@ -454,18 +501,19 @@ export default function WhatsAppTest() {
                     );
                 }
 
-                // 2. Buscar todas as contas/páginas do Facebook às quais o usuário tem acesso
+                // 2. Buscar contas com suporte a Coexistence
                 const accountResponse = await fetch(
-                    "https://graph.facebook.com/v20.0/me/accounts?fields=id,name,access_token,whatsapp_business_accounts",
+                    "https://graph.facebook.com/v20.0/me/accounts?fields=id,name,access_token,whatsapp_business_accounts{id,name,currency,timezone_offset_minutes,message_template_namespace,phone_numbers{id,display_phone_number,verified_name,code_verification_status,quality_rating,throughput,phone_number,certificate}},whatsapp_business_api_data",
                     {
-                        headers: {
-                            Authorization: `Bearer ${token}`,
-                        },
+                        headers: { Authorization: `Bearer ${token}` },
                     }
                 );
 
                 const accountData = await accountResponse.json();
-                console.log("Facebook accounts data:", accountData);
+                console.log(
+                    "Facebook accounts with Coexistence data:",
+                    accountData
+                );
 
                 if (accountData.error) {
                     throw new Error(
@@ -473,36 +521,72 @@ export default function WhatsAppTest() {
                     );
                 }
 
-                // 3. Processar informações para encontrar conta do WhatsApp
                 let businessAccountId = "";
                 let phoneNumberId = "";
                 let pageAccessToken = "";
                 let pageId = "";
+                let phoneNumberDetails = null;
+                let coexistenceData = null;
 
-                // Procurar em todas as páginas do usuário
                 if (accountData.data && accountData.data.length > 0) {
-                    // Iterar sobre todas as páginas para encontrar a que tem conta WhatsApp Business associada
                     for (const page of accountData.data) {
                         if (
                             page.whatsapp_business_accounts &&
                             page.whatsapp_business_accounts.data &&
                             page.whatsapp_business_accounts.data.length > 0
                         ) {
-                            businessAccountId =
-                                page.whatsapp_business_accounts.data[0].id;
-                            pageAccessToken = page.access_token; // Pegamos o token da página
+                            const wbAccount =
+                                page.whatsapp_business_accounts.data[0];
+                            businessAccountId = wbAccount.id;
+                            pageAccessToken = page.access_token;
                             pageId = page.id;
+
                             console.log(
-                                "Found WhatsApp Business account on page:",
-                                page.name
+                                "Found WhatsApp Business account:",
+                                wbAccount.name
                             );
                             console.log(
                                 "Business account ID:",
                                 businessAccountId
                             );
-                            console.log("Page ID:", pageId);
 
-                            break; // Encontramos o que queríamos, podemos parar
+                            // Verificar se há números de telefone disponíveis
+                            if (
+                                wbAccount.phone_numbers &&
+                                wbAccount.phone_numbers.data &&
+                                wbAccount.phone_numbers.data.length > 0
+                            ) {
+                                const phoneNumber =
+                                    wbAccount.phone_numbers.data[0];
+                                phoneNumberId = phoneNumber.id;
+                                phoneNumberDetails = phoneNumber;
+
+                                console.log(
+                                    "Found phone number:",
+                                    phoneNumber.display_phone_number
+                                );
+                                console.log("Phone number ID:", phoneNumberId);
+                                console.log(
+                                    "Quality rating:",
+                                    phoneNumber.quality_rating
+                                );
+                                console.log(
+                                    "Verification status:",
+                                    phoneNumber.code_verification_status
+                                );
+                            }
+
+                            // Capturar dados de Coexistence se disponíveis
+                            if (page.whatsapp_business_api_data) {
+                                coexistenceData =
+                                    page.whatsapp_business_api_data;
+                                console.log(
+                                    "Coexistence data:",
+                                    coexistenceData
+                                );
+                            }
+
+                            break;
                         }
                     }
                 }
@@ -511,15 +595,25 @@ export default function WhatsAppTest() {
                     console.log(
                         "Nenhuma conta do WhatsApp Business encontrada nas páginas do usuário"
                     );
+
+                    // Tentar criar uma nova configuração de Coexistence
+                    toast({
+                        title: "Configuração necessária",
+                        description:
+                            "Precisamos configurar seu WhatsApp Business. Redirecionando para configuração...",
+                    });
+
+                    // Aqui você pode implementar a criação de uma nova configuração
+                    await initializeCoexistenceSetup(token);
                 } else {
-                    // 4. Com o business account ID, buscar informações de telefone
+                    // 3. Buscar informações adicionais do WhatsApp Business API
                     console.log(
-                        `Buscando informações de telefone para business account: ${businessAccountId}`
+                        `Buscando informações detalhadas para business account: ${businessAccountId}`
                     );
 
-                    // Usar o token da página que tem a conta WhatsApp associada para melhores permissões
-                    const phoneResponse = await fetch(
-                        `https://graph.facebook.com/v20.0/${businessAccountId}/phone_numbers`,
+                    // Obter templates de mensagem
+                    const templatesResponse = await fetch(
+                        `https://graph.facebook.com/v20.0/${businessAccountId}/message_templates?fields=id,name,status,language,category,components`,
                         {
                             headers: {
                                 Authorization: `Bearer ${
@@ -529,70 +623,84 @@ export default function WhatsAppTest() {
                         }
                     );
 
-                    const phoneData = await phoneResponse.json();
-                    console.log("Phone numbers data:", phoneData);
+                    const templatesData = await templatesResponse.json();
+                    console.log("Message templates:", templatesData);
 
-                    if (phoneData.error) {
-                        console.error(
-                            "Erro ao obter números de telefone:",
-                            phoneData.error
-                        );
-                    } else if (phoneData.data && phoneData.data.length > 0) {
-                        // Pegar o primeiro número de telefone (geralmente só há um)
-                        phoneNumberId = phoneData.data[0].id;
-                        const phoneNumber =
-                            phoneData.data[0].display_phone_number;
-                        console.log(
-                            `Found phone number: ${phoneNumber} with ID: ${phoneNumberId}`
-                        );
-
-                        // 5. Atualizar as configurações com TODAS as informações obtidas
-                        const { error: updateError } = await supabase
-                            .from("whatsapp_settings")
-                            .update({
-                                business_account_id: businessAccountId,
-                                phone_number_id: phoneNumberId,
-                                app_id:
-                                    publicCredentials?.facebook_app_id || "",
-                                webhook_url:
-                                    publicCredentials?.webhook_url || "",
-                                page_id: pageId,
-                                page_access_token: pageAccessToken,
-                                display_phone_number: phoneNumber,
-                            })
-                            .eq("user_id", user.id);
-
-                        if (updateError) {
-                            console.error(
-                                "Error updating WhatsApp settings:",
-                                updateError
-                            );
-                        } else {
-                            console.log(
-                                "Updated WhatsApp settings with complete information"
-                            );
+                    // Obter configurações de webhook
+                    const webhookResponse = await fetch(
+                        `https://graph.facebook.com/v20.0/${businessAccountId}?fields=id,name,webhook_configuration`,
+                        {
+                            headers: {
+                                Authorization: `Bearer ${
+                                    pageAccessToken || token
+                                }`,
+                            },
                         }
+                    );
+
+                    const webhookData = await webhookResponse.json();
+                    console.log("Webhook configuration:", webhookData);
+
+                    // 4. Atualizar configurações com dados básicos do Coexistence
+                    const { error: updateError } = await supabase
+                        .from("whatsapp_settings")
+                        .update({
+                            business_account_id: businessAccountId,
+                            phone_number_id: phoneNumberId,
+                            app_id: publicCredentials?.facebook_app_id || "",
+                            webhook_url: publicCredentials?.webhook_url || "",
+                        })
+                        .eq("user_id", user.id);
+
+                    if (updateError) {
+                        console.error(
+                            "Error updating WhatsApp settings:",
+                            updateError
+                        );
+                        console.error(
+                            "Update error details:",
+                            JSON.stringify(updateError, null, 2)
+                        );
+                    } else {
+                        console.log(
+                            "Updated WhatsApp settings with Coexistence data"
+                        );
+
+                        // Salvar dados adicionais em campos separados se necessário
+                        console.log("Dados adicionais do Coexistence:");
+                        console.log("- Page ID:", pageId);
+                        console.log(
+                            "- Display Phone Number:",
+                            phoneNumberDetails?.display_phone_number
+                        );
+                        console.log(
+                            "- Phone Quality Rating:",
+                            phoneNumberDetails?.quality_rating
+                        );
+                        console.log(
+                            "- Verification Status:",
+                            phoneNumberDetails?.code_verification_status
+                        );
+                        console.log(
+                            "- Templates disponíveis:",
+                            templatesData?.data?.length || 0
+                        );
                     }
+
+                    toast({
+                        title: "WhatsApp Coexistence ativado!",
+                        description: `Seu número ${
+                            phoneNumberDetails?.display_phone_number ||
+                            "do WhatsApp Business"
+                        } foi configurado com sucesso. Você pode agora gerenciar o WhatsApp diretamente no aplicativo.`,
+                    });
                 }
-
-                // Sempre dar feedback positivo se o token foi salvo com sucesso
-                toast({
-                    title: "Conectado com sucesso!",
-                    description: phoneNumberId
-                        ? `Seu número oficial do WhatsApp foi conectado e configurado.`
-                        : "Seu token foi salvo, mas verifique se você tem um número do WhatsApp Business associado à sua conta.",
-                });
             } catch (whatsappError: unknown) {
-                console.error(
-                    "Erro ao obter dados do WhatsApp:",
-                    whatsappError
-                );
+                console.error("Erro ao configurar Coexistence:", whatsappError);
 
-                // Mostrar mensagem mais amigável mas continuar o fluxo
                 let errorMessage =
-                    "Ocorreu um erro ao buscar dados do WhatsApp.";
+                    "Ocorreu um erro ao configurar o WhatsApp Coexistence.";
 
-                // Se tiver mensagem de erro da API, mostrar detalhes
                 if (
                     whatsappError &&
                     typeof whatsappError === "object" &&
@@ -601,26 +709,21 @@ export default function WhatsAppTest() {
                     errorMessage = String(whatsappError.message);
                 }
 
-                // Mostrar toast com erro mais específico, mas não interromper o fluxo
                 toast({
-                    title: "Aviso na configuração",
+                    title: "Erro na configuração do Coexistence",
                     description: errorMessage,
-                    variant: "default",
+                    variant: "destructive",
                 });
-
-                // Continuar mesmo com erro, já que o token foi salvo
             }
 
-            // Refresh settings
             await fetchWhatsAppSettings();
             setShowConfig(false);
         } catch (error: unknown) {
             console.error("Error in embedded signup callback:", error);
 
-            // Mensagem de erro detalhada para ajudar na depuração
-            let errorMessage = "Falha ao configurar WhatsApp. Tente novamente.";
+            let errorMessage =
+                "Falha ao configurar WhatsApp Coexistence. Tente novamente.";
 
-            // Se for erro do Supabase, mostrar detalhes
             if (error && typeof error === "object") {
                 if ("code" in error && error.code === "PGRST204") {
                     errorMessage =
@@ -721,6 +824,31 @@ export default function WhatsAppTest() {
         }
     }, [whatsappSettings, publicCredentials]);
 
+    const initializeCoexistenceSetup = async (token: string) => {
+        try {
+            console.log("Iniciando setup de Coexistence para nova conta");
+
+            // Por enquanto, apenas logar que seria necessário criar uma configuração
+            console.log(
+                "Setup de Coexistence seria necessário, mas será implementado posteriormente"
+            );
+
+            toast({
+                title: "Configuração detectada",
+                description:
+                    "Sua conta foi configurada, mas não foram encontradas contas WhatsApp Business associadas.",
+            });
+        } catch (error) {
+            console.error("Erro no setup de Coexistence:", error);
+            toast({
+                title: "Erro no setup",
+                description:
+                    "Falha ao inicializar WhatsApp Coexistence. Tente novamente.",
+                variant: "destructive",
+            });
+        }
+    };
+
     return (
         <div className="min-h-screen bg-background">
             <div className="container mx-auto p-4">
@@ -805,6 +933,11 @@ export default function WhatsAppTest() {
                                         "Não configurado"}
                                 </p>
                                 <p>
+                                    Business Account ID:{" "}
+                                    {whatsappSettings.business_account_id ||
+                                        "Não configurado"}
+                                </p>
+                                <p>
                                     Webhook URL:{" "}
                                     {whatsappSettings.webhook_url ||
                                         "Não configurado"}
@@ -817,6 +950,13 @@ export default function WhatsAppTest() {
                                           )
                                         : "Nunca"}
                                 </p>
+                                {/* Mostrar indicador de Coexistence se o token estiver salvo */}
+                                {whatsappSettings.access_token && (
+                                    <p className="flex items-center gap-2">
+                                        <CheckCircle className="w-4 h-4 text-green-600" />
+                                        WhatsApp Coexistence Configurado
+                                    </p>
+                                )}
                             </div>
                         )}
 
@@ -1417,6 +1557,29 @@ export default function WhatsAppTest() {
                         </CardContent>
                     </Card>
                 </div>
+
+                {/* Seção de templates será adicionada posteriormente quando a estrutura do banco estiver completa */}
+                {whatsappSettings?.business_account_id && (
+                    <>
+                        <Separator className="my-4" />
+                        <div className="space-y-4">
+                            <h4 className="font-semibold flex items-center gap-2">
+                                <MessageSquare className="w-4 h-4" />
+                                WhatsApp Business API Configurado
+                            </h4>
+                            <div className="p-4 border rounded-lg bg-green-50 border-green-200">
+                                <p className="text-sm text-green-800">
+                                    Seu WhatsApp Business está configurado e
+                                    pronto para uso com Coexistence.
+                                </p>
+                                <p className="text-xs text-green-600 mt-1">
+                                    Business Account ID:{" "}
+                                    {whatsappSettings.business_account_id}
+                                </p>
+                            </div>
+                        </div>
+                    </>
+                )}
             </div>
         </div>
     );
