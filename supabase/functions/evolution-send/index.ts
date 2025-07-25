@@ -21,12 +21,23 @@ serve(async (req) => {
       const body = await req.json()
       console.log('Send message request:', body)
       
-      const { user_id, contact_id, message } = body
+      const { user_id, contact_id, message, message_type = 'text', media_url } = body
       
       if (!user_id || !contact_id || !message) {
         return new Response('Missing required fields', { status: 400 })
       }
       
+      // Get Evolution API configuration
+      const { data: config, error: configError } = await supabase
+        .from('evolution_api_config')
+        .select('*')
+        .single()
+
+      if (configError || !config) {
+        console.error('Evolution API config not found:', configError)
+        return new Response('Evolution API not configured', { status: 500 })
+      }
+
       // Get WhatsApp settings
       const { data: settings, error: settingsError } = await supabase
         .from('whatsapp_settings')
@@ -53,29 +64,43 @@ serve(async (req) => {
         return new Response('Contact not found', { status: 404 })
       }
       
-      // Send message via WhatsApp API
-      const messageResponse = await fetch(`https://graph.facebook.com/v18.0/${settings.phone_number_id}/messages`, {
+      // Send message via Evolution API
+      const messagePayload: any = {
+        number: `${contact.whatsapp_number}@s.whatsapp.net`,
+        options: {
+          delay: 1200,
+          presence: 'composing',
+          linkPreview: false
+        }
+      }
+
+      if (message_type === 'text') {
+        messagePayload.textMessage = {
+          text: message
+        }
+      } else if (message_type === 'media' && media_url) {
+        messagePayload.mediaMessage = {
+          mediatype: 'image', // or video, audio, document
+          media: media_url,
+          caption: message
+        }
+      }
+
+      const messageResponse = await fetch(`${config.api_url}/message/sendText/${settings.evolution_instance_name}`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${settings.access_token}`,
           'Content-Type': 'application/json',
+          'apikey': config.global_api_key || ''
         },
-        body: JSON.stringify({
-          messaging_product: 'whatsapp',
-          to: contact.whatsapp_number,
-          type: 'text',
-          text: {
-            body: message
-          }
-        })
+        body: JSON.stringify(messagePayload)
       })
       
       const messageData = await messageResponse.json()
-      console.log('WhatsApp API response:', messageData)
+      console.log('Evolution API response:', messageData)
       
       if (!messageResponse.ok) {
         console.error('Failed to send message:', messageData)
-        return new Response(`Failed to send message: ${messageData.error?.message || 'Unknown error'}`, { status: 400 })
+        return new Response(`Failed to send message: ${messageData.message || 'Unknown error'}`, { status: 400 })
       }
       
       // Save message to database
@@ -84,9 +109,10 @@ serve(async (req) => {
         .insert({
           user_id: user_id,
           contact_id: contact_id,
-          whatsapp_message_id: messageData.messages?.[0]?.id,
+          whatsapp_message_id: messageData.key?.id,
           content: message,
-          message_type: 'text',
+          message_type: message_type,
+          media_url: media_url,
           is_from_contact: false,
           timestamp: new Date().toISOString()
         })
@@ -100,7 +126,7 @@ serve(async (req) => {
       
       return new Response(JSON.stringify({ 
         success: true, 
-        message_id: messageData.messages?.[0]?.id,
+        message_id: messageData.key?.id,
         saved_message: savedMessage
       }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }

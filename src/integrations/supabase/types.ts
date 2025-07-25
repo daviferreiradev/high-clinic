@@ -110,6 +110,54 @@ export type Database = {
           },
         ]
       }
+      documents: {
+        Row: {
+          content: string | null
+          embedding: string | null
+          id: number
+          metadata: Json | null
+        }
+        Insert: {
+          content?: string | null
+          embedding?: string | null
+          id?: number
+          metadata?: Json | null
+        }
+        Update: {
+          content?: string | null
+          embedding?: string | null
+          id?: number
+          metadata?: Json | null
+        }
+        Relationships: []
+      }
+      evolution_api_config: {
+        Row: {
+          api_url: string
+          created_at: string | null
+          global_api_key: string | null
+          id: string
+          updated_at: string | null
+          webhook_base_url: string
+        }
+        Insert: {
+          api_url?: string
+          created_at?: string | null
+          global_api_key?: string | null
+          id?: string
+          updated_at?: string | null
+          webhook_base_url?: string
+        }
+        Update: {
+          api_url?: string
+          created_at?: string | null
+          global_api_key?: string | null
+          id?: string
+          updated_at?: string | null
+          webhook_base_url?: string
+        }
+        Relationships: []
+      }
       messages: {
         Row: {
           contact_id: string
@@ -225,55 +273,70 @@ export type Database = {
       }
       whatsapp_settings: {
         Row: {
-          access_token: string | null
-          app_id: string | null
-          business_account_id: string | null
           connection_status: string | null
           created_at: string | null
+          evolution_api_key: string | null
+          evolution_api_url: string | null
+          evolution_instance_name: string | null
+          evolution_instance_token: string | null
           id: string
+          instance_status: string | null
           is_connected: boolean | null
           last_sync: string | null
           last_sync_error: string | null
-          phone_number_id: string | null
+          phone_number: string | null
+          profile_name: string | null
+          profile_picture_url: string | null
+          qr_code: string | null
+          qr_code_base64: string | null
           updated_at: string | null
           user_id: string
           verify_token: string | null
           webhook_url: string | null
-          webhook_verify_token: string | null
         }
         Insert: {
-          access_token?: string | null
-          app_id?: string | null
-          business_account_id?: string | null
           connection_status?: string | null
           created_at?: string | null
+          evolution_api_key?: string | null
+          evolution_api_url?: string | null
+          evolution_instance_name?: string | null
+          evolution_instance_token?: string | null
           id?: string
+          instance_status?: string | null
           is_connected?: boolean | null
           last_sync?: string | null
           last_sync_error?: string | null
-          phone_number_id?: string | null
+          phone_number?: string | null
+          profile_name?: string | null
+          profile_picture_url?: string | null
+          qr_code?: string | null
+          qr_code_base64?: string | null
           updated_at?: string | null
           user_id: string
           verify_token?: string | null
           webhook_url?: string | null
-          webhook_verify_token?: string | null
         }
         Update: {
-          access_token?: string | null
-          app_id?: string | null
-          business_account_id?: string | null
           connection_status?: string | null
           created_at?: string | null
+          evolution_api_key?: string | null
+          evolution_api_url?: string | null
+          evolution_instance_name?: string | null
+          evolution_instance_token?: string | null
           id?: string
+          instance_status?: string | null
           is_connected?: boolean | null
           last_sync?: string | null
           last_sync_error?: string | null
-          phone_number_id?: string | null
+          phone_number?: string | null
+          profile_name?: string | null
+          profile_picture_url?: string | null
+          qr_code?: string | null
+          qr_code_base64?: string | null
           updated_at?: string | null
           user_id?: string
           verify_token?: string | null
           webhook_url?: string | null
-          webhook_verify_token?: string | null
         }
         Relationships: []
       }
@@ -282,9 +345,110 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      binary_quantize: {
+        Args: { "": string } | { "": unknown }
+        Returns: unknown
+      }
       create_default_pipeline_columns: {
         Args: { user_uuid: string }
         Returns: undefined
+      }
+      halfvec_avg: {
+        Args: { "": number[] }
+        Returns: unknown
+      }
+      halfvec_out: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      halfvec_send: {
+        Args: { "": unknown }
+        Returns: string
+      }
+      halfvec_typmod_in: {
+        Args: { "": unknown[] }
+        Returns: number
+      }
+      hnsw_bit_support: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      hnsw_halfvec_support: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      hnsw_sparsevec_support: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      hnswhandler: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      ivfflat_bit_support: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      ivfflat_halfvec_support: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      ivfflathandler: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      l2_norm: {
+        Args: { "": unknown } | { "": unknown }
+        Returns: number
+      }
+      l2_normalize: {
+        Args: { "": string } | { "": unknown } | { "": unknown }
+        Returns: string
+      }
+      match_documents: {
+        Args: { query_embedding: string; match_count?: number; filter?: Json }
+        Returns: {
+          id: number
+          content: string
+          metadata: Json
+          similarity: number
+        }[]
+      }
+      sparsevec_out: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      sparsevec_send: {
+        Args: { "": unknown }
+        Returns: string
+      }
+      sparsevec_typmod_in: {
+        Args: { "": unknown[] }
+        Returns: number
+      }
+      vector_avg: {
+        Args: { "": number[] }
+        Returns: string
+      }
+      vector_dims: {
+        Args: { "": string } | { "": unknown }
+        Returns: number
+      }
+      vector_norm: {
+        Args: { "": string }
+        Returns: number
+      }
+      vector_out: {
+        Args: { "": string }
+        Returns: unknown
+      }
+      vector_send: {
+        Args: { "": string }
+        Returns: string
+      }
+      vector_typmod_in: {
+        Args: { "": unknown[] }
+        Returns: number
       }
     }
     Enums: {

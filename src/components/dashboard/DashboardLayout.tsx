@@ -36,7 +36,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { KanbanBoard } from "./KanbanBoard";
-import { WhatsAppOnboarding } from "./WhatsAppOnboarding";
+import { EvolutionOnboarding } from "./EvolutionOnboarding";
 import { Link } from "react-router-dom";
 
 export const DashboardLayout = () => {
@@ -200,7 +200,7 @@ export const DashboardLayout = () => {
     };
 
     if (showOnboarding) {
-        return <WhatsAppOnboarding onComplete={handleOnboardingComplete} />;
+        return <EvolutionOnboarding onComplete={handleOnboardingComplete} />;
     }
 
     return (
