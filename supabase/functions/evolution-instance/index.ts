@@ -173,7 +173,6 @@ async function createInstance(settings: WhatsAppSettings, config: EvolutionConfi
     const requestBody = {
       instanceName: settings.evolution_instance_name,
       token: config.global_api_key,
-      number: "", // Parâmetro obrigatório - vazio para usar QR code
       qrcode: true,
       integration: "WHATSAPP-BAILEYS",
       webhookUrl: settings.webhook_url,
