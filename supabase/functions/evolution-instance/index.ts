@@ -20,22 +20,23 @@ serve(async (req) => {
     if (req.method === 'POST') {
       const body = await req.json()
       console.log('Evolution API instance request:', body)
-      
+
       const { user_id, action } = body
-      
+
       if (!user_id) {
         return new Response('Missing user_id', { status: 400 })
       }
 
-      // Get Evolution API configuration
-      const { data: config, error: configError } = await supabase
-        .from('evolution_api_config')
-        .select('*')
-        .single()
+      // Use Evolution API configuration with ngrok support
+      const config = {
+        api_url: Deno.env.get('EVOLUTION_API_URL') || 'http://localhost:8080',
+        global_api_key: Deno.env.get('EVOLUTION_API_KEY') || '',
+        webhook_base_url: `${Deno.env.get('SUPABASE_URL')}/functions/v1/evolution-webhook`
+      }
 
-      if (configError || !config) {
-        console.error('Evolution API config not found:', configError)
-        return new Response('Evolution API not configured', { status: 500 })
+      if (!config.global_api_key) {
+        console.error('EVOLUTION_API_KEY not configured in Supabase secrets')
+        return new Response('Evolution API key not configured', { status: 500 })
       }
 
       // Get or create WhatsApp settings for user
@@ -53,7 +54,6 @@ serve(async (req) => {
           .insert({
             user_id: user_id,
             evolution_instance_name: instanceName,
-            evolution_api_url: config.api_url,
             webhook_url: `${config.webhook_base_url}/${user_id}`,
             connection_status: 'disconnected',
             is_connected: false
@@ -80,7 +80,7 @@ serve(async (req) => {
 
       return new Response('Invalid action', { status: 400 })
     }
-    
+
     return new Response('Method not allowed', { status: 405 })
   } catch (error) {
     console.error('Evolution instance error:', error)
@@ -91,6 +91,42 @@ serve(async (req) => {
 async function createInstance(settings: any, config: any) {
   try {
     console.log('Creating Evolution API instance:', settings.evolution_instance_name)
+    console.log('API URL:', config.api_url)
+    console.log('API Key available:', !!config.global_api_key)
+
+    const requestBody = {
+      instanceName: settings.evolution_instance_name,
+      token: config.global_api_key,
+      qrcode: true,
+      integration: 'WHATSAPP-BUSINESS',
+      webhookUrl: settings.webhook_url,
+      webhookByEvents: false,
+      webhookBase64: false,
+      events: [
+        'APPLICATION_STARTUP',
+        'QRCODE_UPDATED',
+        'MESSAGES_UPSERT',
+        'MESSAGES_UPDATE',
+        'MESSAGES_DELETE',
+        'SEND_MESSAGE',
+        'CONTACTS_SET',
+        'CONTACTS_UPSERT',
+        'CONTACTS_UPDATE',
+        'PRESENCE_UPDATE',
+        'CHATS_SET',
+        'CHATS_UPSERT',
+        'CHATS_UPDATE',
+        'CHATS_DELETE',
+        'GROUPS_UPSERT',
+        'GROUP_UPDATE',
+        'GROUP_PARTICIPANTS_UPDATE',
+        'CONNECTION_UPDATE',
+        'CALL',
+        'NEW_JWT_TOKEN'
+      ]
+    }
+
+    console.log('Request body:', JSON.stringify(requestBody, null, 2))
 
     const response = await fetch(`${config.api_url}/instance/create`, {
       method: 'POST',
@@ -98,36 +134,7 @@ async function createInstance(settings: any, config: any) {
         'Content-Type': 'application/json',
         'apikey': config.global_api_key || ''
       },
-      body: JSON.stringify({
-        instanceName: settings.evolution_instance_name,
-        qrcode: true,
-        integration: 'WHATSAPP-BUSINESS',
-        webhookUrl: settings.webhook_url,
-        webhookByEvents: false,
-        webhookBase64: false,
-        events: [
-          'APPLICATION_STARTUP',
-          'QRCODE_UPDATED',
-          'MESSAGES_UPSERT',
-          'MESSAGES_UPDATE',
-          'MESSAGES_DELETE',
-          'SEND_MESSAGE',
-          'CONTACTS_SET',
-          'CONTACTS_UPSERT',
-          'CONTACTS_UPDATE',
-          'PRESENCE_UPDATE',
-          'CHATS_SET',
-          'CHATS_UPSERT',
-          'CHATS_UPDATE',
-          'CHATS_DELETE',
-          'GROUPS_UPSERT',
-          'GROUP_UPDATE',
-          'GROUP_PARTICIPANTS_UPDATE',
-          'CONNECTION_UPDATE',
-          'CALL',
-          'NEW_JWT_TOKEN'
-        ]
-      })
+      body: JSON.stringify(requestBody)
     })
 
     const data = await response.json()

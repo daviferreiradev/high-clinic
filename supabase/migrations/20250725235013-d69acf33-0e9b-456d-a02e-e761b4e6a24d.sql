@@ -9,7 +9,6 @@ DROP COLUMN IF EXISTS webhook_verify_token;
 
 -- Adiciona colunas específicas para Evolution API
 ALTER TABLE whatsapp_settings
-ADD COLUMN evolution_api_url TEXT,
 ADD COLUMN evolution_api_key TEXT,
 ADD COLUMN evolution_instance_name TEXT UNIQUE,
 ADD COLUMN evolution_instance_token TEXT,
@@ -28,31 +27,3 @@ SET
   evolution_instance_name = CONCAT('instance_', user_id),
   webhook_url = CONCAT('https://apmsbgwnnmbdzphrhmgf.supabase.co/functions/v1/evolution-webhook/', user_id)
 WHERE connection_status = 'connected';
-
--- Cria tabela para configurações globais da Evolution API
-CREATE TABLE IF NOT EXISTS evolution_api_config (
-  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
-  api_url TEXT NOT NULL DEFAULT 'https://api.evolution.com.br',
-  global_api_key TEXT,
-  webhook_base_url TEXT NOT NULL DEFAULT 'https://apmsbgwnnmbdzphrhmgf.supabase.co/functions/v1/evolution-webhook',
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now()
-);
-
--- Insere configuração padrão se não existir
-INSERT INTO evolution_api_config (api_url, webhook_base_url)
-SELECT 'https://api.evolution.com.br', 'https://apmsbgwnnmbdzphrhmgf.supabase.co/functions/v1/evolution-webhook'
-WHERE NOT EXISTS (SELECT 1 FROM evolution_api_config);
-
--- Habilita RLS na nova tabela
-ALTER TABLE evolution_api_config ENABLE ROW LEVEL SECURITY;
-
--- Policy para administradores (por enquanto, permite a todos os usuários autenticados)
-CREATE POLICY "Authenticated users can manage evolution config" ON evolution_api_config
-FOR ALL USING (auth.uid() IS NOT NULL);
-
--- Adiciona trigger de updated_at para evolution_api_config
-CREATE TRIGGER update_evolution_api_config_updated_at
-  BEFORE UPDATE ON evolution_api_config
-  FOR EACH ROW
-  EXECUTE FUNCTION update_updated_at_column();
