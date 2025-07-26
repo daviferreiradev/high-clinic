@@ -478,7 +478,7 @@ export const EvolutionConnection = ({
                         <div className="flex justify-center">
                             <div className="bg-white p-6 rounded-xl shadow-lg border">
                                 <img
-                                    src={`data:image/png;base64,${qrCode}`}
+                                    src={qrCode?.startsWith('data:') ? qrCode : `data:image/png;base64,${qrCode}`}
                                     alt="QR Code WhatsApp"
                                     className="w-64 h-64"
                                 />
