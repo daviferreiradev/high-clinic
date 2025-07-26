@@ -38,8 +38,11 @@ function getEvolutionConfig(): EvolutionConfig {
     throw new Error('EVOLUTION_API_URL and EVOLUTION_API_KEY environment variables must be set')
   }
 
+  // Remove trailing slash from API URL to avoid double slashes
+  const cleanApiUrl = api_url.endsWith('/') ? api_url.slice(0, -1) : api_url
+
   return {
-    api_url,
+    api_url: cleanApiUrl,
     global_api_key,
     webhook_base_url
   }
