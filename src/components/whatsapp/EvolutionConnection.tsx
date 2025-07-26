@@ -87,9 +87,9 @@ export const EvolutionConnection = ({
                 .from("whatsapp_settings")
                 .select("*")
                 .eq("user_id", user.id)
-                .single();
+                .maybeSingle();
 
-            if (error && error.code !== "PGRST116") {
+            if (error) {
                 console.error("Error checking connection status:", error);
                 setError("Erro ao verificar status da conexão");
                 return;
@@ -98,13 +98,23 @@ export const EvolutionConnection = ({
             if (data) {
                 updateConnectionStatus(data);
 
-                // Se estiver conectando e tiver QR code, iniciar polling
+                // Iniciar polling apenas se estiver conectando, tiver QR code E não estiver conectado
                 if (
                     data.connection_status === "connecting" &&
-                    data.qr_code_base64
+                    data.qr_code_base64 &&
+                    !data.is_connected
                 ) {
                     startStatusPolling();
+                } else if (data.is_connected || data.connection_status === "disconnected") {
+                    // Parar polling se conectado ou desconectado
+                    stopStatusPolling();
                 }
+            } else {
+                // Se não há dados, garantir que está em estado disconnected
+                setConnectionStatus("disconnected");
+                setQrCode(null);
+                setProfileInfo(null);
+                stopStatusPolling();
             }
         } catch (error) {
             console.error("Error checking connection status:", error);
@@ -235,6 +245,12 @@ export const EvolutionConnection = ({
 
         setLoading(true);
         setError(null);
+        
+        // Limpar imediatamente o estado local para evitar loops
+        stopStatusPolling();
+        setConnectionStatus("disconnected");
+        setQrCode(null);
+        setProfileInfo(null);
 
         try {
             const { data, error } = await supabase.functions.invoke(
@@ -248,11 +264,6 @@ export const EvolutionConnection = ({
             );
 
             if (error) throw error;
-
-            setConnectionStatus("disconnected");
-            setQrCode(null);
-            setProfileInfo(null);
-            stopStatusPolling();
 
             toast({
                 title: "Desconectado!",
@@ -316,21 +327,27 @@ export const EvolutionConnection = ({
     };
 
     const startStatusPolling = () => {
-        stopStatusPolling(); // Parar polling anterior se existir
+        // Parar polling anterior se existir
+        stopStatusPolling();
         maxStatusChecks.current = 0;
+
+        console.log('Starting status polling...');
 
         statusCheckInterval.current = setInterval(async () => {
             if (!user) {
+                console.log('No user, stopping polling');
                 stopStatusPolling();
                 return;
             }
 
             maxStatusChecks.current++;
 
-            // Parar após 100 tentativas (5 minutos)
-            if (maxStatusChecks.current > 100) {
+            // Parar após 60 tentativas (3 minutos) para evitar polling infinito
+            if (maxStatusChecks.current > 60) {
+                console.log('Max status checks reached, stopping polling');
                 stopStatusPolling();
-                setError("Tempo limite excedido. Tente novamente.");
+                setError("Tempo limite excedido. Tente gerar um novo QR Code.");
+                setConnectionStatus("disconnected");
                 return;
             }
 
@@ -345,9 +362,15 @@ export const EvolutionConnection = ({
                     }
                 );
 
-                if (error) throw error;
+                if (error) {
+                    console.error('Error in status polling:', error);
+                    return;
+                }
+
+                console.log('Status polling result:', data);
 
                 if (data.isConnected) {
+                    console.log('Connection established, stopping polling');
                     stopStatusPolling();
                     await checkConnectionStatus(); // Atualizar todas as informações
                     toast({
@@ -357,6 +380,11 @@ export const EvolutionConnection = ({
                 }
             } catch (error) {
                 console.error("Error polling status:", error);
+                // Se houver muitos erros seguidos, parar o polling
+                if (maxStatusChecks.current > 10) {
+                    stopStatusPolling();
+                    setError("Erro ao verificar status da conexão.");
+                }
             }
         }, 3000); // Verificar a cada 3 segundos
     };

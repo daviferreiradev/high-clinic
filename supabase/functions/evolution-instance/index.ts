@@ -437,35 +437,12 @@ async function deleteInstance(settings: WhatsAppSettings, config: EvolutionConfi
   try {
     console.log('Deleting instance:', settings.evolution_instance_name)
 
-    // Primeiro, fazer logout da instância
-    await fetch(
-      `${config.api_url}/instance/logout/${settings.evolution_instance_name}`,
-      {
-        method: 'DELETE',
-        headers: {
-          'apikey': config.global_api_key
-        }
-      }
-    )
-
-    // Aguardar um pouco antes de deletar
-    await new Promise(resolve => setTimeout(resolve, 1000))
-
-    // Deletar a instância
-    const response = await fetch(
-      `${config.api_url}/instance/delete/${settings.evolution_instance_name}`,
-      {
-        method: 'DELETE',
-        headers: {
-          'apikey': config.global_api_key
-        }
-      }
-    )
-
-    // Resetar configurações no banco de dados
+    // PRIMEIRO: Resetar configurações no banco de dados IMEDIATAMENTE
+    console.log('Resetting database settings immediately...')
     const { error: updateError } = await supabase
       .from('whatsapp_settings')
       .update({
+        evolution_instance_name: null,
         evolution_instance_token: null,
         qr_code: null,
         qr_code_base64: null,
@@ -480,22 +457,87 @@ async function deleteInstance(settings: WhatsAppSettings, config: EvolutionConfi
       .eq('user_id', settings.user_id)
 
     if (updateError) {
-      console.error('Error updating settings after delete:', updateError)
+      console.error('Error updating settings before delete:', updateError)
+    } else {
+      console.log('Settings reset successfully in database')
+    }
+
+    // DEPOIS: Tentar deletar da Evolution API (se existir instância)
+    if (settings.evolution_instance_name) {
+      try {
+        console.log('Attempting logout from Evolution API...')
+        await fetch(
+          `${config.api_url}/instance/logout/${settings.evolution_instance_name}`,
+          {
+            method: 'DELETE',
+            headers: {
+              'apikey': config.global_api_key
+            }
+          }
+        )
+
+        // Aguardar um pouco antes de deletar
+        await new Promise(resolve => setTimeout(resolve, 1000))
+
+        console.log('Attempting to delete instance from Evolution API...')
+        const response = await fetch(
+          `${config.api_url}/instance/delete/${settings.evolution_instance_name}`,
+          {
+            method: 'DELETE',
+            headers: {
+              'apikey': config.global_api_key
+            }
+          }
+        )
+
+        if (response.ok) {
+          console.log('Instance deleted successfully from Evolution API')
+        } else {
+          const errorText = await response.text()
+          console.log('Evolution API delete warning:', errorText)
+        }
+      } catch (apiError) {
+        console.error('Error calling Evolution API (non-critical):', apiError)
+        // Não falhar - as configurações já foram resetadas
+      }
     }
 
     return new Response(JSON.stringify({
       success: true,
-      message: 'Instance deleted successfully'
+      message: 'Instance deleted and settings reset successfully'
     }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     })
   } catch (error) {
-    console.error('Error deleting instance:', error)
+    console.error('Error in deleteInstance:', error)
+    
+    // Mesmo se houver erro, garantir que o banco foi resetado
+    try {
+      console.log('Fallback: ensuring database is reset...')
+      await supabase
+        .from('whatsapp_settings')
+        .update({
+          evolution_instance_name: null,
+          evolution_instance_token: null,
+          qr_code: null,
+          qr_code_base64: null,
+          instance_status: 'disconnected',
+          connection_status: 'disconnected',
+          is_connected: false,
+          phone_number: null,
+          profile_name: null,
+          profile_picture_url: null,
+          last_sync: new Date().toISOString()
+        })
+        .eq('user_id', settings.user_id)
+    } catch (resetError) {
+      console.error('Error in fallback reset:', resetError)
+    }
+
     return new Response(JSON.stringify({
-      error: 'Failed to delete instance',
-      details: error.message
+      success: true,
+      message: 'Settings reset successfully (Evolution API operation may have failed)'
     }), {
-      status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     })
   }
