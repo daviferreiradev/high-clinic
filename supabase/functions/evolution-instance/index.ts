@@ -28,6 +28,23 @@ interface WhatsAppSettings {
   connection_status: string
 }
 
+// Função para obter configuração da Evolution API via variáveis de ambiente
+function getEvolutionConfig(): EvolutionConfig {
+  const api_url = Deno.env.get('EVOLUTION_API_URL')
+  const global_api_key = Deno.env.get('EVOLUTION_API_KEY')
+  const webhook_base_url = Deno.env.get('SUPABASE_URL') + '/functions/v1/evolution-webhook'
+
+  if (!api_url || !global_api_key) {
+    throw new Error('EVOLUTION_API_URL and EVOLUTION_API_KEY environment variables must be set')
+  }
+
+  return {
+    api_url,
+    global_api_key,
+    webhook_base_url
+  }
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders })
@@ -47,33 +64,14 @@ serve(async (req) => {
         )
       }
 
-      // Buscar configuração da Evolution API (mais recente)
-      const { data: config, error: configError } = await supabase
-        .from('evolution_api_config')
-        .select('*')
-        .order('updated_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-
-      if (configError || !config) {
-        console.error('Evolution API config not found:', configError)
+      // Obter configuração da Evolution API via variáveis de ambiente
+      let evolutionConfig: EvolutionConfig
+      try {
+        evolutionConfig = getEvolutionConfig()
+      } catch (error) {
+        console.error('Evolution API configuration error:', error.message)
         return new Response(
-          JSON.stringify({ error: 'Evolution API not configured' }),
-          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
-      }
-
-      // Usar configuração do banco ou variáveis de ambiente como fallback
-      const evolutionConfig: EvolutionConfig = {
-        api_url: config.api_url || Deno.env.get('EVOLUTION_API_URL') || 'http://localhost:8080',
-        global_api_key: config.global_api_key || Deno.env.get('EVOLUTION_API_KEY') || '',
-        webhook_base_url: config.webhook_base_url || `${Deno.env.get('SUPABASE_URL')}/functions/v1/evolution-webhook`
-      }
-
-      if (!evolutionConfig.global_api_key) {
-        console.error('Evolution API key not configured')
-        return new Response(
-          JSON.stringify({ error: 'Evolution API key not configured' }),
+          JSON.stringify({ error: 'Evolution API not configured', details: error.message }),
           { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )
       }
@@ -180,7 +178,7 @@ async function createInstance(settings: WhatsAppSettings, config: EvolutionConfi
       webhookBase64: false,
       events: [
         "APPLICATION_STARTUP",
-        "QRCODE_UPDATED", 
+        "QRCODE_UPDATED",
         "CONNECTION_UPDATE",
         "MESSAGES_UPSERT",
         "MESSAGES_UPDATE",
@@ -191,7 +189,7 @@ async function createInstance(settings: WhatsAppSettings, config: EvolutionConfi
         "CONTACTS_UPDATE",
         "PRESENCE_UPDATE",
         "CHATS_SET",
-        "CHATS_UPSERT", 
+        "CHATS_UPSERT",
         "CHATS_UPDATE",
         "CHATS_DELETE",
         "GROUPS_UPSERT",

@@ -51,17 +51,6 @@ export default function EvolutionSettings() {
 
             <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
                 <div className="space-y-6">
-                    {/* Informações sobre configuração backend */}
-                    <Alert>
-                        <Settings className="w-4 h-4" />
-                        <AlertDescription>
-                            <strong>Configuração automática:</strong> A
-                            Evolution API está configurada para usar
-                            localhost:8080. Certifique-se de que sua instância
-                            da Evolution API esteja rodando nesse endereço.
-                        </AlertDescription>
-                    </Alert>
-
                     {/* Componente principal de conexão */}
                     <EvolutionConnection onConnectionChange={setIsConnected} />
 
