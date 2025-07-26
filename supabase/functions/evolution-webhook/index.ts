@@ -22,11 +22,20 @@ serve(async (req) => {
 
   try {
     const url = new URL(req.url)
-    const pathParts = url.pathname.split('/')
-    const userId = pathParts[pathParts.length - 1]
+    const pathParts = url.pathname.split('/').filter(part => part.length > 0)
+    console.log('Webhook URL parts:', pathParts)
+    
+    // URL format: /functions/v1/evolution-webhook/{userId} ou /functions/v1/evolution-webhook/{userId}/{eventType}
+    let userId = ''
+    
+    // Encontrar o userId que deve estar após 'evolution-webhook'
+    const webhookIndex = pathParts.findIndex(part => part === 'evolution-webhook')
+    if (webhookIndex >= 0 && webhookIndex + 1 < pathParts.length) {
+      userId = pathParts[webhookIndex + 1]
+    }
 
     if (!userId || userId.length !== 36) { // UUID validation
-      console.error('Invalid user ID in webhook URL:', userId)
+      console.error('Invalid user ID in webhook URL:', userId, 'from path:', url.pathname)
       return new Response('Bad request - invalid user ID', { status: 400 })
     }
 
