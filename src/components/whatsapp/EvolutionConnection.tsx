@@ -1,351 +1,601 @@
-import { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { QrCode, Smartphone, CheckCircle, AlertCircle, Loader2, RefreshCw } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/components/auth/AuthProvider';
+import { useState, useEffect, useRef } from "react";
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+    QrCode,
+    Smartphone,
+    CheckCircle,
+    AlertCircle,
+    Loader2,
+    RefreshCw,
+    Wifi,
+    WifiOff,
+    Power,
+} from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 interface EvolutionConnectionProps {
-  onConnectionChange?: (isConnected: boolean) => void;
+    onConnectionChange?: (isConnected: boolean) => void;
 }
 
-export const EvolutionConnection = ({ onConnectionChange }: EvolutionConnectionProps) => {
-  const { user } = useAuth();
-  const { toast } = useToast();
-  
-  const [loading, setLoading] = useState(false);
-  const [connectionStatus, setConnectionStatus] = useState<'disconnected' | 'connecting' | 'connected'>('disconnected');
-  const [qrCode, setQrCode] = useState<string | null>(null);
-  const [profileInfo, setProfileInfo] = useState<any>(null);
-  const [instanceName, setInstanceName] = useState<string>('');
+export const EvolutionConnection = ({
+    onConnectionChange,
+}: EvolutionConnectionProps) => {
+    const { user } = useAuth();
+    const { toast } = useToast();
 
-  useEffect(() => {
-    if (user) {
-      checkConnectionStatus();
-      // Set up real-time subscription for status updates
-      const subscription = supabase
-        .channel('whatsapp-status')
-        .on(
-          'postgres_changes',
-          { 
-            event: 'UPDATE', 
-            schema: 'public', 
-            table: 'whatsapp_settings',
-            filter: `user_id=eq.${user.id}`
-          },
-          (payload) => {
-            console.log('WhatsApp status update:', payload.new);
-            updateConnectionStatus(payload.new);
-          }
-        )
-        .subscribe();
+    const [loading, setLoading] = useState(false);
+    const [connectionStatus, setConnectionStatus] = useState<
+        "disconnected" | "connecting" | "connected"
+    >("disconnected");
+    const [qrCode, setQrCode] = useState<string | null>(null);
+    const [profileInfo, setProfileInfo] = useState<any>(null);
+    const [instanceName, setInstanceName] = useState<string>("");
+    const [error, setError] = useState<string | null>(null);
 
-      return () => {
-        supabase.removeChannel(subscription);
-      };
-    }
-  }, [user]);
+    const statusCheckInterval = useRef<NodeJS.Timeout | null>(null);
+    const maxStatusChecks = useRef(0);
 
-  const checkConnectionStatus = async () => {
-    if (!user) return;
+    useEffect(() => {
+        if (user) {
+            checkConnectionStatus();
 
-    try {
-      const { data, error } = await supabase
-        .from('whatsapp_settings')
-        .select('*')
-        .eq('user_id', user.id)
-        .single();
+            // Configurar subscription para atualizações em tempo real
+            const subscription = supabase
+                .channel(`whatsapp-status-${user.id}`)
+                .on(
+                    "postgres_changes",
+                    {
+                        event: "*",
+                        schema: "public",
+                        table: "whatsapp_settings",
+                        filter: `user_id=eq.${user.id}`,
+                    },
+                    (payload) => {
+                        console.log("WhatsApp status update:", payload.new);
+                        if (payload.new) {
+                            updateConnectionStatus(payload.new);
+                        }
+                    }
+                )
+                .subscribe();
 
-      if (error && error.code !== 'PGRST116') {
-        console.error('Error checking connection status:', error);
-        return;
-      }
-
-      if (data) {
-        updateConnectionStatus(data);
-      }
-    } catch (error) {
-      console.error('Error checking connection status:', error);
-    }
-  };
-
-  const updateConnectionStatus = (data: any) => {
-    setConnectionStatus(data.is_connected ? 'connected' : 'disconnected');
-    setQrCode(data.qr_code_base64);
-    setInstanceName(data.evolution_instance_name || '');
-    
-    if (data.is_connected) {
-      setProfileInfo({
-        phone_number: data.phone_number,
-        profile_name: data.profile_name,
-        profile_picture_url: data.profile_picture_url
-      });
-    } else {
-      setProfileInfo(null);
-    }
-
-    onConnectionChange?.(data.is_connected);
-  };
-
-  const createInstance = async () => {
-    if (!user) return;
-
-    setLoading(true);
-    try {
-      const { data, error } = await supabase.functions.invoke('evolution-instance', {
-        body: { 
-          user_id: user.id, 
-          action: 'create_instance' 
+            return () => {
+                if (statusCheckInterval.current) {
+                    clearInterval(statusCheckInterval.current);
+                }
+                supabase.removeChannel(subscription);
+            };
         }
-      });
+    }, [user]);
 
-      if (error) throw error;
+    const checkConnectionStatus = async () => {
+        if (!user) return;
 
-      if (data.success) {
-        setConnectionStatus('connecting');
-        setQrCode(data.qrcode);
-        
-        toast({
-          title: "Instância criada!",
-          description: "Escaneie o QR Code com seu WhatsApp para conectar.",
-        });
+        try {
+            const { data, error } = await supabase
+                .from("whatsapp_settings")
+                .select("*")
+                .eq("user_id", user.id)
+                .single();
 
-        // Start polling for connection status
-        pollConnectionStatus();
-      }
-    } catch (error) {
-      console.error('Error creating instance:', error);
-      toast({
-        title: "Erro ao criar instância",
-        description: "Não foi possível criar a instância do WhatsApp.",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
+            if (error && error.code !== "PGRST116") {
+                console.error("Error checking connection status:", error);
+                setError("Erro ao verificar status da conexão");
+                return;
+            }
 
-  const refreshQRCode = async () => {
-    if (!user) return;
+            if (data) {
+                updateConnectionStatus(data);
 
-    setLoading(true);
-    try {
-      const { data, error } = await supabase.functions.invoke('evolution-instance', {
-        body: { 
-          user_id: user.id, 
-          action: 'get_qrcode' 
+                // Se estiver conectando e tiver QR code, iniciar polling
+                if (
+                    data.connection_status === "connecting" &&
+                    data.qr_code_base64
+                ) {
+                    startStatusPolling();
+                }
+            }
+        } catch (error) {
+            console.error("Error checking connection status:", error);
+            setError("Erro ao verificar status da conexão");
         }
-      });
+    };
 
-      if (error) throw error;
+    const updateConnectionStatus = (data: any) => {
+        setConnectionStatus(
+            data.is_connected
+                ? "connected"
+                : data.connection_status || "disconnected"
+        );
+        setQrCode(data.qr_code_base64);
+        setInstanceName(data.evolution_instance_name || "");
 
-      if (data.success) {
-        setQrCode(data.qrcode);
-        
-        toast({
-          title: "QR Code atualizado!",
-          description: "Escaneie o novo QR Code com seu WhatsApp.",
-        });
-      }
-    } catch (error) {
-      console.error('Error refreshing QR code:', error);
-      toast({
-        title: "Erro ao atualizar QR Code",
-        description: "Não foi possível atualizar o QR Code.",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const disconnect = async () => {
-    if (!user) return;
-
-    setLoading(true);
-    try {
-      const { data, error } = await supabase.functions.invoke('evolution-instance', {
-        body: { 
-          user_id: user.id, 
-          action: 'delete_instance' 
+        if (data.is_connected) {
+            setProfileInfo({
+                phone_number: data.phone_number,
+                profile_name: data.profile_name,
+                profile_picture_url: data.profile_picture_url,
+            });
+            stopStatusPolling();
+        } else {
+            setProfileInfo(null);
         }
-      });
 
-      if (error) throw error;
+        onConnectionChange?.(data.is_connected);
+    };
 
-      setConnectionStatus('disconnected');
-      setQrCode(null);
-      setProfileInfo(null);
-      
-      toast({
-        title: "Desconectado!",
-        description: "WhatsApp foi desconectado com sucesso.",
-      });
-    } catch (error) {
-      console.error('Error disconnecting:', error);
-      toast({
-        title: "Erro ao desconectar",
-        description: "Não foi possível desconectar o WhatsApp.",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
+    const createInstance = async () => {
+        if (!user) return;
 
-  const pollConnectionStatus = () => {
-    const interval = setInterval(async () => {
-      if (!user) {
-        clearInterval(interval);
-        return;
-      }
+        setLoading(true);
+        setError(null);
 
-      try {
-        const { data, error } = await supabase.functions.invoke('evolution-instance', {
-          body: { 
-            user_id: user.id, 
-            action: 'get_status' 
-          }
-        });
+        try {
+            const { data, error } = await supabase.functions.invoke(
+                "evolution-instance",
+                {
+                    body: {
+                        user_id: user.id,
+                        action: "create_instance",
+                    },
+                }
+            );
 
-        if (error) throw error;
+            if (error) throw error;
 
-        if (data.isConnected) {
-          clearInterval(interval);
-          setConnectionStatus('connected');
-          toast({
-            title: "Conectado!",
-            description: "WhatsApp conectado com sucesso!",
-          });
+            if (data.success) {
+                setConnectionStatus("connecting");
+                setQrCode(data.qrcode);
+
+                toast({
+                    title: "Instância criada!",
+                    description:
+                        "Escaneie o QR Code com seu WhatsApp para conectar.",
+                });
+
+                // Iniciar polling para verificar status
+                startStatusPolling();
+            } else {
+                throw new Error(data.error || "Erro ao criar instância");
+            }
+        } catch (error: any) {
+            console.error("Error creating instance:", error);
+            setError(error.message || "Erro ao criar instância");
+            toast({
+                title: "Erro ao criar instância",
+                description:
+                    error.message ||
+                    "Não foi possível criar a instância do WhatsApp.",
+                variant: "destructive",
+            });
+        } finally {
+            setLoading(false);
         }
-      } catch (error) {
-        console.error('Error polling status:', error);
-      }
-    }, 3000);
+    };
 
-    // Clear interval after 5 minutes
-    setTimeout(() => clearInterval(interval), 300000);
-  };
+    const refreshQRCode = async () => {
+        if (!user) return;
 
-  const getStatusBadge = () => {
-    switch (connectionStatus) {
-      case 'connected':
-        return <Badge variant="default" className="bg-success text-success-foreground"><CheckCircle className="w-3 h-3 mr-1" />Conectado</Badge>;
-      case 'connecting':
-        return <Badge variant="secondary"><Loader2 className="w-3 h-3 mr-1 animate-spin" />Conectando</Badge>;
-      default:
-        return <Badge variant="destructive"><AlertCircle className="w-3 h-3 mr-1" />Desconectado</Badge>;
-    }
-  };
+        setLoading(true);
+        setError(null);
 
-  return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <Smartphone className="w-5 h-5" />
-              WhatsApp Evolution API
-            </CardTitle>
-            <CardDescription>
-              Conecte seu WhatsApp usando Evolution API v2
-            </CardDescription>
-          </div>
-          {getStatusBadge()}
-        </div>
-      </CardHeader>
+        try {
+            const { data, error } = await supabase.functions.invoke(
+                "evolution-instance",
+                {
+                    body: {
+                        user_id: user.id,
+                        action: "get_qrcode",
+                    },
+                }
+            );
 
-      <CardContent className="space-y-6">
-        {connectionStatus === 'disconnected' && (
-          <div className="text-center space-y-4">
-            <p className="text-muted-foreground">
-              Clique no botão abaixo para criar uma nova instância e conectar seu WhatsApp.
-            </p>
-            <Button 
-              onClick={createInstance} 
-              disabled={loading}
-              className="w-full"
-            >
-              {loading ? (
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              ) : (
-                <QrCode className="w-4 h-4 mr-2" />
-              )}
-              Conectar WhatsApp
-            </Button>
-          </div>
-        )}
+            if (error) throw error;
 
-        {connectionStatus === 'connecting' && qrCode && (
-          <div className="text-center space-y-4">
-            <p className="text-muted-foreground">
-              Escaneie o QR Code abaixo com seu WhatsApp:
-            </p>
-            <div className="flex justify-center">
-              <div className="bg-white p-4 rounded-lg">
-                <img 
-                  src={`data:image/png;base64,${qrCode}`} 
-                  alt="QR Code WhatsApp"
-                  className="max-w-64 max-h-64"
-                />
-              </div>
-            </div>
-            <div className="flex gap-2 justify-center">
-              <Button 
-                variant="outline" 
-                onClick={refreshQRCode} 
-                disabled={loading}
-              >
-                <RefreshCw className="w-4 h-4 mr-2" />
-                Atualizar QR Code
-              </Button>
-              <Button 
-                variant="destructive" 
-                onClick={disconnect} 
-                disabled={loading}
-              >
-                Cancelar
-              </Button>
-            </div>
-          </div>
-        )}
+            if (data.success) {
+                setQrCode(data.qrcode);
 
-        {connectionStatus === 'connected' && profileInfo && (
-          <div className="space-y-4">
-            <div className="text-center space-y-2">
-              <CheckCircle className="w-12 h-12 text-success mx-auto" />
-              <h3 className="text-lg font-semibold text-success">WhatsApp Conectado!</h3>
-            </div>
-            
-            <div className="bg-muted/50 p-4 rounded-lg space-y-2">
-              <h4 className="font-medium">Informações da conta:</h4>
-              {profileInfo.profile_name && (
-                <p><strong>Nome:</strong> {profileInfo.profile_name}</p>
-              )}
-              {profileInfo.phone_number && (
-                <p><strong>Número:</strong> +{profileInfo.phone_number}</p>
-              )}
-              <p><strong>Instância:</strong> {instanceName}</p>
-            </div>
+                toast({
+                    title: "QR Code atualizado!",
+                    description: "Escaneie o novo QR Code com seu WhatsApp.",
+                });
 
-            <Button 
-              variant="destructive" 
-              onClick={disconnect} 
-              disabled={loading}
-              className="w-full"
-            >
-              {loading ? (
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              ) : (
-                <AlertCircle className="w-4 h-4 mr-2" />
-              )}
-              Desconectar WhatsApp
-            </Button>
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
+                // Reiniciar polling
+                startStatusPolling();
+            } else {
+                throw new Error(data.error || "Erro ao atualizar QR Code");
+            }
+        } catch (error: any) {
+            console.error("Error refreshing QR code:", error);
+            setError(error.message || "Erro ao atualizar QR Code");
+            toast({
+                title: "Erro ao atualizar QR Code",
+                description:
+                    error.message || "Não foi possível atualizar o QR Code.",
+                variant: "destructive",
+            });
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const disconnect = async () => {
+        if (!user) return;
+
+        setLoading(true);
+        setError(null);
+
+        try {
+            const { data, error } = await supabase.functions.invoke(
+                "evolution-instance",
+                {
+                    body: {
+                        user_id: user.id,
+                        action: "delete_instance",
+                    },
+                }
+            );
+
+            if (error) throw error;
+
+            setConnectionStatus("disconnected");
+            setQrCode(null);
+            setProfileInfo(null);
+            stopStatusPolling();
+
+            toast({
+                title: "Desconectado!",
+                description: "WhatsApp foi desconectado com sucesso.",
+            });
+        } catch (error: any) {
+            console.error("Error disconnecting:", error);
+            setError(error.message || "Erro ao desconectar");
+            toast({
+                title: "Erro ao desconectar",
+                description:
+                    error.message || "Não foi possível desconectar o WhatsApp.",
+                variant: "destructive",
+            });
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const restartInstance = async () => {
+        if (!user) return;
+
+        setLoading(true);
+        setError(null);
+
+        try {
+            const { data, error } = await supabase.functions.invoke(
+                "evolution-instance",
+                {
+                    body: {
+                        user_id: user.id,
+                        action: "restart_instance",
+                    },
+                }
+            );
+
+            if (error) throw error;
+
+            toast({
+                title: "Instância reiniciada!",
+                description:
+                    "A instância está sendo reiniciada. Aguarde alguns segundos.",
+            });
+
+            // Verificar status após reiniciar
+            setTimeout(() => {
+                checkConnectionStatus();
+            }, 3000);
+        } catch (error: any) {
+            console.error("Error restarting instance:", error);
+            setError(error.message || "Erro ao reiniciar instância");
+            toast({
+                title: "Erro ao reiniciar",
+                description:
+                    error.message || "Não foi possível reiniciar a instância.",
+                variant: "destructive",
+            });
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const startStatusPolling = () => {
+        stopStatusPolling(); // Parar polling anterior se existir
+        maxStatusChecks.current = 0;
+
+        statusCheckInterval.current = setInterval(async () => {
+            if (!user) {
+                stopStatusPolling();
+                return;
+            }
+
+            maxStatusChecks.current++;
+
+            // Parar após 100 tentativas (5 minutos)
+            if (maxStatusChecks.current > 100) {
+                stopStatusPolling();
+                setError("Tempo limite excedido. Tente novamente.");
+                return;
+            }
+
+            try {
+                const { data, error } = await supabase.functions.invoke(
+                    "evolution-instance",
+                    {
+                        body: {
+                            user_id: user.id,
+                            action: "get_status",
+                        },
+                    }
+                );
+
+                if (error) throw error;
+
+                if (data.isConnected) {
+                    stopStatusPolling();
+                    await checkConnectionStatus(); // Atualizar todas as informações
+                    toast({
+                        title: "Conectado!",
+                        description: "WhatsApp conectado com sucesso!",
+                    });
+                }
+            } catch (error) {
+                console.error("Error polling status:", error);
+            }
+        }, 3000); // Verificar a cada 3 segundos
+    };
+
+    const stopStatusPolling = () => {
+        if (statusCheckInterval.current) {
+            clearInterval(statusCheckInterval.current);
+            statusCheckInterval.current = null;
+        }
+        maxStatusChecks.current = 0;
+    };
+
+    const getStatusBadge = () => {
+        switch (connectionStatus) {
+            case "connected":
+                return (
+                    <Badge
+                        variant="default"
+                        className="bg-success text-success-foreground"
+                    >
+                        <CheckCircle className="w-3 h-3 mr-1" />
+                        Conectado
+                    </Badge>
+                );
+            case "connecting":
+                return (
+                    <Badge variant="secondary">
+                        <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                        Conectando...
+                    </Badge>
+                );
+            default:
+                return (
+                    <Badge variant="destructive">
+                        <AlertCircle className="w-3 h-3 mr-1" />
+                        Desconectado
+                    </Badge>
+                );
+        }
+    };
+
+    const formatPhoneNumber = (number: string) => {
+        if (!number) return "";
+
+        // Formatar número brasileiro
+        if (number.startsWith("55") && number.length === 13) {
+            const match = number.match(/^55(\d{2})(\d{5})(\d{4})$/);
+            if (match) {
+                return `+55 (${match[1]}) ${match[2]}-${match[3]}`;
+            }
+        }
+
+        return `+${number}`;
+    };
+
+    return (
+        <Card className="shadow-lg">
+            <CardHeader>
+                <div className="flex items-center justify-between">
+                    <div>
+                        <CardTitle className="flex items-center gap-2">
+                            <Smartphone className="w-5 h-5" />
+                            WhatsApp Evolution API
+                        </CardTitle>
+                        <CardDescription>
+                            Conecte seu WhatsApp usando Evolution API v2
+                        </CardDescription>
+                    </div>
+                    {getStatusBadge()}
+                </div>
+            </CardHeader>
+
+            <CardContent className="space-y-6">
+                {error && (
+                    <Alert variant="destructive">
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertDescription>{error}</AlertDescription>
+                    </Alert>
+                )}
+
+                {connectionStatus === "disconnected" && (
+                    <div className="text-center space-y-4">
+                        <div className="p-8 bg-muted/30 rounded-lg">
+                            <WifiOff className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
+                            <p className="text-muted-foreground mb-4">
+                                Seu WhatsApp não está conectado. Clique no botão
+                                abaixo para iniciar a conexão.
+                            </p>
+                            <Button
+                                onClick={createInstance}
+                                disabled={loading}
+                                size="lg"
+                                className="w-full max-w-xs"
+                            >
+                                {loading ? (
+                                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                ) : (
+                                    <QrCode className="w-4 h-4 mr-2" />
+                                )}
+                                Conectar WhatsApp
+                            </Button>
+                        </div>
+                    </div>
+                )}
+
+                {connectionStatus === "connecting" && qrCode && (
+                    <div className="text-center space-y-4">
+                        <div className="space-y-2">
+                            <h3 className="text-lg font-semibold">
+                                Escaneie o QR Code
+                            </h3>
+                            <p className="text-sm text-muted-foreground">
+                                Abra o WhatsApp no seu celular, vá em
+                                Configurações &gt; Aparelhos conectados &gt;
+                                Conectar aparelho
+                            </p>
+                        </div>
+
+                        <div className="flex justify-center">
+                            <div className="bg-white p-6 rounded-xl shadow-lg border">
+                                <img
+                                    src={`data:image/png;base64,${qrCode}`}
+                                    alt="QR Code WhatsApp"
+                                    className="w-64 h-64"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="flex gap-2 justify-center">
+                            <Button
+                                variant="outline"
+                                onClick={refreshQRCode}
+                                disabled={loading}
+                            >
+                                <RefreshCw className="w-4 h-4 mr-2" />
+                                Novo QR Code
+                            </Button>
+                            <Button
+                                variant="destructive"
+                                onClick={disconnect}
+                                disabled={loading}
+                            >
+                                Cancelar
+                            </Button>
+                        </div>
+
+                        <p className="text-xs text-muted-foreground">
+                            Aguardando conexão... Isso pode levar alguns
+                            segundos.
+                        </p>
+                    </div>
+                )}
+
+                {connectionStatus === "connected" && profileInfo && (
+                    <div className="space-y-4">
+                        <div className="text-center space-y-3">
+                            <div className="inline-flex items-center justify-center w-20 h-20 bg-success/10 rounded-full">
+                                <CheckCircle className="w-10 h-10 text-success" />
+                            </div>
+                            <h3 className="text-xl font-semibold text-success">
+                                WhatsApp Conectado!
+                            </h3>
+                            <p className="text-sm text-muted-foreground">
+                                Sua conta está pronta para enviar e receber
+                                mensagens
+                            </p>
+                        </div>
+
+                        <div className="bg-muted/30 p-6 rounded-lg space-y-3">
+                            <h4 className="font-semibold flex items-center gap-2">
+                                <Wifi className="w-4 h-4 text-success" />
+                                Informações da Conexão
+                            </h4>
+
+                            <div className="space-y-2 text-sm">
+                                {profileInfo.profile_name && (
+                                    <div className="flex justify-between">
+                                        <span className="text-muted-foreground">
+                                            Nome:
+                                        </span>
+                                        <span className="font-medium">
+                                            {profileInfo.profile_name}
+                                        </span>
+                                    </div>
+                                )}
+                                {profileInfo.phone_number && (
+                                    <div className="flex justify-between">
+                                        <span className="text-muted-foreground">
+                                            Número:
+                                        </span>
+                                        <span className="font-medium">
+                                            {formatPhoneNumber(
+                                                profileInfo.phone_number
+                                            )}
+                                        </span>
+                                    </div>
+                                )}
+                                <div className="flex justify-between">
+                                    <span className="text-muted-foreground">
+                                        Instância:
+                                    </span>
+                                    <span className="font-mono text-xs">
+                                        {instanceName}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex gap-2">
+                            <Button
+                                variant="outline"
+                                onClick={restartInstance}
+                                disabled={loading}
+                                className="flex-1"
+                            >
+                                {loading ? (
+                                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                ) : (
+                                    <Power className="w-4 h-4 mr-2" />
+                                )}
+                                Reiniciar
+                            </Button>
+                            <Button
+                                variant="destructive"
+                                onClick={disconnect}
+                                disabled={loading}
+                                className="flex-1"
+                            >
+                                {loading ? (
+                                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                ) : (
+                                    <WifiOff className="w-4 h-4 mr-2" />
+                                )}
+                                Desconectar
+                            </Button>
+                        </div>
+                    </div>
+                )}
+            </CardContent>
+        </Card>
+    );
 };
