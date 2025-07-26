@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import {
     MessageSquare,
+    Smartphone,
     Settings,
     LogOut,
     Bell,
@@ -448,6 +449,13 @@ export const DashboardLayout = () => {
                                 <Button variant="outline" size="icon">
                                     <Bell className="w-4 h-4" />
                                 </Button>
+
+                                <Link to="/evolution-settings">
+                                    <Button variant="outline" size="sm">
+                                        <Smartphone className="w-4 h-4 mr-2" />
+                                        Configurar WhatsApp
+                                    </Button>
+                                </Link>
 
                                 <Link to="/whatsapp-test">
                                     <Button variant="outline" size="sm">

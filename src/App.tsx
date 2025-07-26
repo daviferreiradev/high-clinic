@@ -10,6 +10,7 @@ import { Loader2 } from "lucide-react";
 import NotFound from "./pages/NotFound";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import WhatsAppTest from "./pages/WhatsAppTest";
+import EvolutionSettings from "./pages/EvolutionSettings";
 
 const queryClient = new QueryClient();
 
@@ -34,6 +35,7 @@ const AppContent = () => {
         <>
           <Route path="/" element={<DashboardLayout />} />
           <Route path="/whatsapp-test" element={<WhatsAppTest />} />
+          <Route path="/evolution-settings" element={<EvolutionSettings />} />
         </>
       ) : (
         <Route path="/" element={<AuthForm />} />
