@@ -91,7 +91,6 @@ serve(async (req) => {
           .insert({
             user_id: user_id,
             evolution_instance_name: instanceName,
-            evolution_api_url: evolutionConfig.api_url,
             webhook_url: `${evolutionConfig.webhook_base_url}/${user_id}`,
             connection_status: 'disconnected',
             is_connected: false
