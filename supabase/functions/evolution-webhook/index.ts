@@ -31,11 +31,8 @@ serve(async (req) => {
     }
 
     const body = await req.json()
-    console.log(`Evolution webhook received for user ${userId}:`, {
-      event: body.event,
-      instanceName: body.instance,
-      dataKeys: Object.keys(body.data || {})
-    })
+    console.log(`[${userId}] Evolution webhook received:`, JSON.stringify(body, null, 2))
+    console.log(`[${userId}] Request headers:`, JSON.stringify(Object.fromEntries(req.headers.entries()), null, 2))
 
     // Verificar headers de autenticação se configurado
     const instanceName = req.headers.get('x-instance-name')
