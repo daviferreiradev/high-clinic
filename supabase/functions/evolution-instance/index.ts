@@ -145,6 +145,8 @@ serve(async (req) => {
 async function createInstance(settings: WhatsAppSettings, config: EvolutionConfig) {
   try {
     console.log('Creating Evolution API instance:', settings.evolution_instance_name)
+    console.log('API URL:', config.api_url)
+    console.log('API Key available:', !!config.global_api_key)
 
     // Verificar se a instância já existe
     const checkResponse = await fetch(
@@ -165,54 +167,47 @@ async function createInstance(settings: WhatsAppSettings, config: EvolutionConfi
       }
     }
 
-    // Criar nova instância
+    // Criar nova instância com parâmetros corretos para Evolution API v2
     const requestBody = {
       instanceName: settings.evolution_instance_name,
       token: config.global_api_key,
+      number: "", // Parâmetro obrigatório - vazio para usar QR code
       qrcode: true,
-      integration: 'WHATSAPP-BAILEYS', // Correção: usar WHATSAPP-BAILEYS
+      integration: "WHATSAPP-BAILEYS",
       webhookUrl: settings.webhook_url,
-      webhookByEvents: true, // Melhor controle de eventos
-      webhookBase64: true, // Receber mídia em base64
-      webhookHeaders: {
-        'x-instance-name': settings.evolution_instance_name,
-        'x-user-id': settings.user_id
-      },
+      webhookByEvents: false,
+      webhookBase64: false,
       events: [
-        'APPLICATION_STARTUP',
-        'QRCODE_UPDATED',
-        'MESSAGES_SET',
-        'MESSAGES_UPSERT',
-        'MESSAGES_UPDATE',
-        'MESSAGES_DELETE',
-        'SEND_MESSAGE',
-        'CONTACTS_SET',
-        'CONTACTS_UPSERT',
-        'CONTACTS_UPDATE',
-        'PRESENCE_UPDATE',
-        'CHATS_SET',
-        'CHATS_UPSERT',
-        'CHATS_UPDATE',
-        'CHATS_DELETE',
-        'GROUPS_UPSERT',
-        'GROUP_UPDATE',
-        'GROUP_PARTICIPANTS_UPDATE',
-        'CONNECTION_UPDATE',
-        'LABELS_EDIT',
-        'LABELS_ASSOCIATION',
-        'CALL',
-        'NEW_JWT_TOKEN'
+        "APPLICATION_STARTUP",
+        "QRCODE_UPDATED", 
+        "CONNECTION_UPDATE",
+        "MESSAGES_UPSERT",
+        "MESSAGES_UPDATE",
+        "MESSAGES_DELETE",
+        "SEND_MESSAGE",
+        "CONTACTS_SET",
+        "CONTACTS_UPSERT",
+        "CONTACTS_UPDATE",
+        "PRESENCE_UPDATE",
+        "CHATS_SET",
+        "CHATS_UPSERT", 
+        "CHATS_UPDATE",
+        "CHATS_DELETE",
+        "GROUPS_UPSERT",
+        "GROUP_UPDATE",
+        "GROUP_PARTICIPANTS_UPDATE",
+        "CALL"
       ],
-      reject_call: false,
-      msg_call: '',
-      groups_ignore: false,
-      always_online: false,
-      read_messages: false,
-      read_status: false,
-      sync_full_history: false
+      rejectCall: false,
+      msgCall: "",
+      groupsIgnore: false,
+      alwaysOnline: false,
+      readMessages: false,
+      readStatus: false,
+      syncFullHistory: false
     }
 
-    console.log('Creating instance with config:', JSON.stringify(requestBody, null, 2))
+    console.log('Request body:', JSON.stringify(requestBody, null, 2))
 
     const response = await fetch(`${config.api_url}/instance/create`, {
       method: 'POST',
