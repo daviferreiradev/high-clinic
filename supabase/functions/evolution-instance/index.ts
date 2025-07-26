@@ -47,11 +47,13 @@ serve(async (req) => {
         )
       }
 
-      // Buscar configuração da Evolution API
+      // Buscar configuração da Evolution API (mais recente)
       const { data: config, error: configError } = await supabase
         .from('evolution_api_config')
         .select('*')
-        .single()
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
 
       if (configError || !config) {
         console.error('Evolution API config not found:', configError)
