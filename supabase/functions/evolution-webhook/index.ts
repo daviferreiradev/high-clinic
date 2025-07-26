@@ -590,10 +590,19 @@ async function createDealIfNotExists(contact: any, userId: string) {
     if (columnError || !pipelineColumn) {
       console.error('No pipeline column found for user:', userId)
 
-      // Criar colunas padrão se não existirem
-      await supabase.rpc('create_default_pipeline_columns', { user_uuid: userId })
+      // Verificar se já existem colunas para evitar duplicação
+      const { data: existingColumns } = await supabase
+        .from('pipeline_columns')
+        .select('id')
+        .eq('user_id', userId)
+        .limit(1)
 
-      // Tentar novamente
+      if (!existingColumns || existingColumns.length === 0) {
+        // Criar colunas padrão apenas se não existirem
+        await supabase.rpc('create_default_pipeline_columns', { user_uuid: userId })
+      }
+
+      // Tentar novamente buscar a primeira coluna
       const { data: newColumn } = await supabase
         .from('pipeline_columns')
         .select('id')
