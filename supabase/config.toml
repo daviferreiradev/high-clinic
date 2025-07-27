@@ -4,17 +4,14 @@
 # Learn more: https://supabase.com/docs/guides/functions/config
 project_id = "apmsbgwnnmbdzphrhmgf"
 
-[functions.whatsapp-webhook]
+[functions.evolution-instance]
 verify_jwt = false
 
-[functions.whatsapp-oauth]
-verify_jwt = false
-
-[functions.whatsapp-send]
-verify_jwt = false
-
-[functions.get-public-credentials]
+[functions.evolution-send]
 verify_jwt = false
 
 [functions.evolution-webhook]
+verify_jwt = false
+
+[functions.get-evolution-config]
 verify_jwt = false

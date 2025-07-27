@@ -11,7 +11,6 @@ const supabase = createClient(
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 )
 
-// Interface para tipagem
 interface EvolutionConfig {
   api_url: string
   global_api_key: string
@@ -28,14 +27,14 @@ interface WhatsAppSettings {
   connection_status: string
 }
 
-// Função para obter configuração da Evolution API via variáveis de ambiente
+// INÚTIL
 function getEvolutionConfig(): EvolutionConfig {
   const api_url = Deno.env.get('EVOLUTION_API_URL')
   const global_api_key = Deno.env.get('EVOLUTION_API_KEY')
   const webhook_base_url = Deno.env.get('SUPABASE_URL') + '/functions/v1/evolution-webhook'
 
-  if (!api_url || !global_api_key) {
-    throw new Error('EVOLUTION_API_URL and EVOLUTION_API_KEY environment variables must be set')
+  if (!api_url || !global_api_key || !webhook_base_url) {
+    throw new Error('EVOLUTION_API_URL, EVOLUTION_API_KEY, and WEBHOOK_BASE_URL environment variables must be set')
   }
 
   // Remove trailing slash from API URL to avoid double slashes
@@ -86,8 +85,8 @@ serve(async (req) => {
         .eq('user_id', user_id)
         .single()
 
+      // Se não existe configuração, criar nova
       if (settingsError && settingsError.code === 'PGRST116') {
-        // Criar configurações se não existirem
         const instanceName = `instance_${user_id.replace(/-/g, '_')}`
         const { data: newSettings, error: createError } = await supabase
           .from('whatsapp_settings')
@@ -109,6 +108,32 @@ serve(async (req) => {
           )
         }
         settings = newSettings
+      }
+      // Se existe configuração mas sem nome de instância (após delete), gerar novo nome
+      else if (settings && !settings.evolution_instance_name && action === 'create_instance') {
+        const instanceName = `instance_${user_id.replace(/-/g, '_')}`
+
+        // Atualizar a linha existente com o novo nome da instância
+        const { data: updatedSettings, error: updateError } = await supabase
+          .from('whatsapp_settings')
+          .update({
+            evolution_instance_name: instanceName,
+            webhook_url: `${evolutionConfig.webhook_base_url}/${user_id}`,
+            connection_status: 'disconnected',
+            is_connected: false
+          })
+          .eq('user_id', user_id)
+          .select()
+          .single()
+
+        if (updateError) {
+          console.error('Error updating settings with new instance name:', updateError)
+          return new Response(
+            JSON.stringify({ error: 'Error updating settings', details: updateError }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          )
+        }
+        settings = updatedSettings
       }
 
       // Executar ação solicitada
@@ -180,30 +205,14 @@ async function createInstance(settings: WhatsAppSettings, config: EvolutionConfi
         byEvents: true,
         base64: false,
         events: [
-          "APPLICATION_STARTUP",
-          "QRCODE_UPDATED",
           "CONNECTION_UPDATE",
           "MESSAGES_UPSERT",
-          "MESSAGES_UPDATE",
-          "MESSAGES_DELETE",
-          "SEND_MESSAGE",
-          "CONTACTS_SET",
           "CONTACTS_UPSERT",
-          "CONTACTS_UPDATE",
-          "PRESENCE_UPDATE",
-          "CHATS_SET",
-          "CHATS_UPSERT",
-          "CHATS_UPDATE",
-          "CHATS_DELETE",
-          "GROUPS_UPSERT",
-          "GROUP_UPDATE",
-          "GROUP_PARTICIPANTS_UPDATE",
-          "CALL"
         ]
       },
       rejectCall: false,
       msgCall: "",
-      groupsIgnore: false,
+      groupsIgnore: true,
       alwaysOnline: false,
       readMessages: false,
       readStatus: false,
@@ -510,7 +519,7 @@ async function deleteInstance(settings: WhatsAppSettings, config: EvolutionConfi
     })
   } catch (error) {
     console.error('Error in deleteInstance:', error)
-    
+
     // Mesmo se houver erro, garantir que o banco foi resetado
     try {
       console.log('Fallback: ensuring database is reset...')
