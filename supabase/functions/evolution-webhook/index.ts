@@ -11,10 +11,6 @@ const supabase = createClient(
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 )
 
-// Cache para evitar múltiplas queries
-const settingsCache = new Map()
-const CACHE_TTL = 5 * 60 * 1000 // 5 minutos
-
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders })
@@ -24,10 +20,10 @@ serve(async (req) => {
     const url = new URL(req.url)
     const pathParts = url.pathname.split('/').filter(part => part.length > 0)
     console.log('Webhook URL parts:', pathParts)
-    
+
     // URL format: /functions/v1/evolution-webhook/{userId} ou /functions/v1/evolution-webhook/{userId}/{eventType}
     let userId = ''
-    
+
     // Encontrar o userId que deve estar após 'evolution-webhook'
     const webhookIndex = pathParts.findIndex(part => part === 'evolution-webhook')
     if (webhookIndex >= 0 && webhookIndex + 1 < pathParts.length) {
@@ -52,10 +48,15 @@ serve(async (req) => {
       return new Response('Unauthorized', { status: 401 })
     }
 
-    // Buscar configurações do usuário (com cache)
-    const settings = await getCachedSettings(userId)
-    if (!settings) {
-      console.error('User settings not found:', userId)
+    // Buscar configurações do usuário
+    const { data: settings, error: settingsError } = await supabase
+      .from('whatsapp_settings')
+      .select('*')
+      .eq('user_id', userId)
+      .single()
+
+    if (settingsError || !settings) {
+      console.error('User settings not found:', userId, settingsError)
       return new Response('User not found', { status: 404 })
     }
 
@@ -63,37 +64,16 @@ serve(async (req) => {
     const { event, data } = body
 
     switch (event) {
-      case 'qrcode.updated':
-        await handleQRCodeUpdate(userId, data)
-        break
-
       case 'connection.update':
-        await handleConnectionUpdate(userId, data, body.instance)
+        await handleConnectionUpdate(userId, data)
         break
 
       case 'messages.upsert':
-        await handleMessageUpsert(userId, data, settings)
-        break
-
-      case 'messages.update':
-        await handleMessageUpdate(userId, data)
-        break
-
-      case 'messages.delete':
-        await handleMessageDelete(userId, data)
+        await handleMessageUpsert(userId, data)
         break
 
       case 'contacts.upsert':
-      case 'contacts.update':
         await handleContactUpsert(userId, data)
-        break
-
-      case 'chats.update':
-        await handleChatUpdate(userId, data)
-        break
-
-      case 'presence.update':
-        await handlePresenceUpdate(userId, data)
         break
 
       default:
@@ -112,56 +92,7 @@ serve(async (req) => {
   }
 })
 
-async function getCachedSettings(userId: string) {
-  const cached = settingsCache.get(userId)
-  if (cached && cached.timestamp > Date.now() - CACHE_TTL) {
-    return cached.data
-  }
-
-  const { data: settings, error } = await supabase
-    .from('whatsapp_settings')
-    .select('*')
-    .eq('user_id', userId)
-    .single()
-
-  if (!error && settings) {
-    settingsCache.set(userId, {
-      data: settings,
-      timestamp: Date.now()
-    })
-  }
-
-  return settings
-}
-
-async function handleQRCodeUpdate(userId: string, data: any) {
-  try {
-    console.log('Updating QR code for user:', userId)
-
-    const updateData: any = {
-      qr_code: data.qr || data.code,
-      qr_code_base64: data.base64 || data.qrcode,
-      connection_status: 'connecting',
-      last_sync: new Date().toISOString()
-    }
-
-    const { error } = await supabase
-      .from('whatsapp_settings')
-      .update(updateData)
-      .eq('user_id', userId)
-
-    if (error) {
-      console.error('Error updating QR code:', error)
-    }
-
-    // Invalidar cache
-    settingsCache.delete(userId)
-  } catch (error) {
-    console.error('Error handling QR code update:', error)
-  }
-}
-
-async function handleConnectionUpdate(userId: string, data: any, instanceName?: string) {
+async function handleConnectionUpdate(userId: string, data: any) {
   try {
     console.log('Connection update for user:', userId, data)
 
@@ -196,179 +127,115 @@ async function handleConnectionUpdate(userId: string, data: any, instanceName?: 
       console.error('Error updating connection status:', error)
     }
 
-    // Invalidar cache
-    settingsCache.delete(userId)
+    console.log('Connection status updated successfully for user:', userId)
   } catch (error) {
     console.error('Error handling connection update:', error)
   }
 }
 
-async function handleMessageUpsert(userId: string, data: any, settings: any) {
+async function handleMessageUpsert(userId: string, data: any) {
   try {
-    if (!data.message || !Array.isArray(data.message)) {
-      console.log('No messages in upsert event')
+    console.log('=== PROCESSING MESSAGE UPSERT ===')
+    console.log('User ID:', userId)
+    console.log('Data received:', JSON.stringify(data, null, 2))
+
+    // No novo formato, os dados vêm diretamente no data, não em data.message como array
+    const message = data
+
+    if (!message || !message.key) {
+      console.log('❌ No message or key found in data')
       return
     }
 
-    const messages = data.message
-    console.log(`Processing ${messages.length} messages for user:`, userId)
+    console.log('✅ Message found, processing...')
 
-    // Processar mensagens em lote
-    const messageBatch = []
-    const contactsToProcess = new Map()
-
-    for (const message of messages) {
-      try {
-        // Pular mensagens de status, broadcast, etc
-        if (message.key?.remoteJid?.includes('@status') ||
-          message.key?.remoteJid?.includes('@broadcast') ||
-          message.broadcast) {
-          continue
-        }
-
-        const whatsappNumber = extractPhoneNumber(message.key?.remoteJid)
-        if (!whatsappNumber) continue
-
-        // Coletar contatos únicos para processar
-        if (!contactsToProcess.has(whatsappNumber)) {
-          contactsToProcess.set(whatsappNumber, {
-            number: whatsappNumber,
-            pushName: message.pushName || message.verifiedBizName,
-            isFromMe: message.key?.fromMe
-          })
-        }
-
-        // Extrair conteúdo da mensagem
-        const messageData = extractMessageContent(message)
-        if (!messageData.content) continue
-
-        messageBatch.push({
-          whatsappNumber,
-          messageId: message.key?.id,
-          content: messageData.content,
-          type: messageData.type,
-          mediaUrl: messageData.mediaUrl,
-          isFromMe: message.key?.fromMe || false,
-          timestamp: message.messageTimestamp
-        })
-      } catch (error) {
-        console.error('Error processing individual message:', error)
-      }
+    // Pular mensagens de status, broadcast, etc
+    if (message.key?.remoteJid?.includes('@status') ||
+      message.key?.remoteJid?.includes('@broadcast') ||
+      message.broadcast) {
+      console.log('⏭️ Skipping status/broadcast message')
+      return
     }
 
-    // Processar contatos em lote
-    const contactMap = new Map()
-    for (const [number, contactData] of contactsToProcess) {
-      const contact = await findOrCreateContact(number, contactData, userId)
-      if (contact) {
-        contactMap.set(number, contact)
-      }
+    const whatsappNumber = extractPhoneNumber(message.key?.remoteJid)
+    console.log('📱 WhatsApp number extracted:', whatsappNumber)
+
+    if (!whatsappNumber) {
+      console.log('❌ No valid WhatsApp number found')
+      return
     }
 
-    // Salvar mensagens em lote
-    const messagesToInsert = []
-    for (const msg of messageBatch) {
-      const contact = contactMap.get(msg.whatsappNumber)
-      if (!contact) continue
+    // Buscar ou criar contato
+    console.log('👤 Creating/finding contact for number:', whatsappNumber)
+    const contact = await findOrCreateContact(whatsappNumber, {
+      pushName: message.pushName,
+      isFromMe: message.key?.fromMe
+    }, userId)
 
-      // Verificar se a mensagem já existe
-      const { data: existingMessage } = await supabase
-        .from('messages')
-        .select('id')
-        .eq('whatsapp_message_id', msg.messageId)
-        .eq('user_id', userId)
-        .single()
-
-      if (!existingMessage) {
-        messagesToInsert.push({
-          user_id: userId,
-          contact_id: contact.id,
-          whatsapp_message_id: msg.messageId,
-          content: msg.content,
-          message_type: msg.type,
-          media_url: msg.mediaUrl,
-          is_from_contact: !msg.isFromMe,
-          timestamp: new Date(parseInt(msg.timestamp) * 1000).toISOString()
-        })
-      }
+    if (!contact) {
+      console.log('❌ Failed to create/find contact')
+      return
     }
 
-    // Inserir mensagens em lote
-    if (messagesToInsert.length > 0) {
-      const { error: messageError } = await supabase
-        .from('messages')
-        .insert(messagesToInsert)
+    console.log('✅ Contact found/created:', contact.name, '(ID:', contact.id + ')')
 
-      if (messageError) {
-        console.error('Error saving messages batch:', messageError)
-      } else {
-        console.log(`Saved ${messagesToInsert.length} messages for user:`, userId)
+    // Extrair conteúdo da mensagem
+    console.log('📝 Extracting message content...')
+    const messageData = extractMessageContent(message)
+    console.log('📝 Message content:', messageData)
 
-        // Criar deals para novos contatos se necessário
-        for (const contact of contactMap.values()) {
-          await createDealIfNotExists(contact, userId)
-        }
-      }
+    if (!messageData.content) {
+      console.log('❌ No message content found')
+      return
     }
+
+    // Verificar se a mensagem já existe
+    console.log('🔍 Checking if message already exists...')
+    const { data: existingMessage } = await supabase
+      .from('messages')
+      .select('id')
+      .eq('whatsapp_message_id', message.key?.id)
+      .eq('user_id', userId)
+      .single()
+
+    if (existingMessage) {
+      console.log('⚠️ Message already exists, skipping')
+      return
+    }
+
+    // Salvar nova mensagem
+    console.log('💾 Saving new message to database...')
+    const messageToSave = {
+      user_id: userId,
+      contact_id: contact.id,
+      whatsapp_message_id: message.key?.id,
+      content: messageData.content,
+      message_type: messageData.type,
+      media_url: messageData.mediaUrl,
+      is_from_contact: !message.key?.fromMe,
+      timestamp: new Date(parseInt(message.messageTimestamp) * 1000).toISOString()
+    }
+
+    console.log('💾 Message data to save:', messageToSave)
+
+    const { error: messageError } = await supabase
+      .from('messages')
+      .insert(messageToSave)
+
+    if (messageError) {
+      console.error('❌ Error saving message:', messageError)
+    } else {
+      console.log('✅ Message saved successfully!')
+
+      // Criar deal/card no kanban se não existir
+      console.log('🎯 Creating deal if not exists...')
+      await createDealIfNotExists(contact, userId)
+      console.log('✅ Deal creation process completed')
+    }
+
+    console.log('=== MESSAGE PROCESSING COMPLETED ===')
   } catch (error) {
-    console.error('Error handling message upsert:', error)
-  }
-}
-
-async function handleMessageUpdate(userId: string, data: any) {
-  try {
-    if (!data.message || !Array.isArray(data.message)) return
-
-    for (const message of data.message) {
-      const messageId = message.key?.id
-      if (!messageId) continue
-
-      // Atualizar status da mensagem (lida, entregue, etc)
-      const updateData: any = {
-        updated_at: new Date().toISOString()
-      }
-
-      // Adicionar informações de status se disponíveis
-      if (message.update?.status) {
-        updateData.status = message.update.status
-      }
-
-      const { error } = await supabase
-        .from('messages')
-        .update(updateData)
-        .eq('whatsapp_message_id', messageId)
-        .eq('user_id', userId)
-
-      if (error) {
-        console.error('Error updating message:', error)
-      }
-    }
-  } catch (error) {
-    console.error('Error handling message update:', error)
-  }
-}
-
-async function handleMessageDelete(userId: string, data: any) {
-  try {
-    if (!data.message || !Array.isArray(data.message)) return
-
-    const messageIds = data.message
-      .map(msg => msg.key?.id)
-      .filter(Boolean)
-
-    if (messageIds.length > 0) {
-      const { error } = await supabase
-        .from('messages')
-        .delete()
-        .in('whatsapp_message_id', messageIds)
-        .eq('user_id', userId)
-
-      if (error) {
-        console.error('Error deleting messages:', error)
-      }
-    }
-  } catch (error) {
-    console.error('Error handling message delete:', error)
+    console.error('❌ Error handling message upsert:', error)
   }
 }
 
@@ -385,39 +252,6 @@ async function handleContactUpsert(userId: string, data: any) {
   } catch (error) {
     console.error('Error handling contact upsert:', error)
   }
-}
-
-async function handleChatUpdate(userId: string, data: any) {
-  try {
-    if (!data.chats || !Array.isArray(data.chats)) return
-
-    // Atualizar informações de chat (última mensagem, timestamp, etc)
-    for (const chat of data.chats) {
-      const whatsappNumber = extractPhoneNumber(chat.id)
-      if (!whatsappNumber) continue
-
-      // Atualizar último contato se necessário
-      const { error } = await supabase
-        .from('contacts')
-        .update({
-          last_message_at: new Date(chat.timestamp * 1000).toISOString(),
-          updated_at: new Date().toISOString()
-        })
-        .eq('whatsapp_number', whatsappNumber)
-        .eq('user_id', userId)
-
-      if (error) {
-        console.error('Error updating chat info:', error)
-      }
-    }
-  } catch (error) {
-    console.error('Error handling chat update:', error)
-  }
-}
-
-async function handlePresenceUpdate(userId: string, data: any) {
-  // Implementar se necessário rastrear presença online/offline
-  console.log('Presence update received:', data)
 }
 
 // Funções auxiliares
@@ -485,6 +319,11 @@ function extractMessageContent(message: any): { content: string, type: string, m
 
 async function findOrCreateContact(whatsappNumber: string, contactData: any, userId: string) {
   try {
+    console.log('👤 === FINDING/CREATING CONTACT ===')
+    console.log('📱 WhatsApp number:', whatsappNumber)
+    console.log('📋 Contact data:', contactData)
+    console.log('👤 User ID:', userId)
+
     // Buscar contato existente
     const { data: existingContact, error: selectError } = await supabase
       .from('contacts')
@@ -494,11 +333,13 @@ async function findOrCreateContact(whatsappNumber: string, contactData: any, use
       .single()
 
     if (selectError && selectError.code !== 'PGRST116') {
-      console.error('Error checking existing contact:', selectError)
+      console.error('❌ Error checking existing contact:', selectError)
       return null
     }
 
     if (existingContact) {
+      console.log('✅ Contact already exists:', existingContact.name, '(ID:', existingContact.id + ')')
+
       // Atualizar informações se necessário
       const updates: any = {
         updated_at: new Date().toISOString()
@@ -507,18 +348,23 @@ async function findOrCreateContact(whatsappNumber: string, contactData: any, use
       // Atualizar nome apenas se não tiver ou se vier um nome melhor
       if (contactData.pushName && (!existingContact.name || existingContact.name === whatsappNumber)) {
         updates.name = contactData.pushName
+        console.log('📝 Updating contact name to:', contactData.pushName)
       } else if (contactData.name && !existingContact.name) {
         updates.name = contactData.name
+        console.log('📝 Setting contact name to:', contactData.name)
       } else if (contactData.verifiedBizName) {
         updates.name = contactData.verifiedBizName
+        console.log('📝 Setting contact business name to:', contactData.verifiedBizName)
       }
 
       // Atualizar foto se disponível
       if (contactData.profilePictureUrl && contactData.profilePictureUrl !== existingContact.profile_picture_url) {
         updates.profile_picture_url = contactData.profilePictureUrl
+        console.log('🖼️ Updating profile picture')
       }
 
       if (Object.keys(updates).length > 1) { // Mais que apenas updated_at
+        console.log('💾 Updating contact with new data')
         const { data: updatedContact, error: updateError } = await supabase
           .from('contacts')
           .update(updates)
@@ -527,15 +373,19 @@ async function findOrCreateContact(whatsappNumber: string, contactData: any, use
           .single()
 
         if (updateError) {
-          console.error('Error updating contact:', updateError)
+          console.error('❌ Error updating contact:', updateError)
           return existingContact
         }
 
+        console.log('✅ Contact updated successfully')
         return updatedContact
       }
 
+      console.log('ℹ️ No updates needed for existing contact')
       return existingContact
     } else {
+      console.log('➕ Creating new contact')
+
       // Criar novo contato
       const newContactData = {
         user_id: userId,
@@ -545,6 +395,8 @@ async function findOrCreateContact(whatsappNumber: string, contactData: any, use
         notes: contactData.isFromMe ? 'Contato criado a partir de mensagem enviada' : 'Contato criado automaticamente via Evolution API'
       }
 
+      console.log('📋 New contact data:', newContactData)
+
       const { data: newContact, error: insertError } = await supabase
         .from('contacts')
         .insert(newContactData)
@@ -552,22 +404,29 @@ async function findOrCreateContact(whatsappNumber: string, contactData: any, use
         .single()
 
       if (insertError) {
-        console.error('Error creating contact:', insertError)
+        console.error('❌ Error creating contact:', insertError)
         return null
       }
 
-      console.log('New contact created:', newContact.whatsapp_number)
+      console.log('✅ New contact created successfully:', newContact.name, '(ID:', newContact.id + ')')
       return newContact
     }
   } catch (error) {
-    console.error('Error in findOrCreateContact:', error)
+    console.error('❌ Error in findOrCreateContact:', error)
     return null
   }
 }
 
 async function createDealIfNotExists(contact: any, userId: string) {
   try {
+    console.log('🎯 === CREATING DEAL IF NOT EXISTS ===')
+    console.log('👤 Contact ID:', contact.id)
+    console.log('👤 Contact name:', contact.name)
+    console.log('📱 Contact number:', contact.whatsapp_number)
+    console.log('👤 User ID:', userId)
+
     // Verificar se já existe um deal para este contato
+    console.log('🔍 Checking if deal already exists...')
     const { data: existingDeal, error: dealError } = await supabase
       .from('deals')
       .select('id')
@@ -576,15 +435,19 @@ async function createDealIfNotExists(contact: any, userId: string) {
       .single()
 
     if (dealError && dealError.code !== 'PGRST116') {
-      console.error('Error checking existing deal:', dealError)
+      console.error('❌ Error checking existing deal:', dealError)
       return
     }
 
     if (existingDeal) {
+      console.log('⚠️ Deal already exists for this contact (ID:', existingDeal.id + ')')
       return // Deal já existe
     }
 
+    console.log('➕ No existing deal found, creating new one...')
+
     // Buscar primeira coluna do pipeline
+    console.log('🔍 Looking for pipeline columns...')
     const { data: pipelineColumn, error: columnError } = await supabase
       .from('pipeline_columns')
       .select('id')
@@ -594,7 +457,7 @@ async function createDealIfNotExists(contact: any, userId: string) {
       .single()
 
     if (columnError || !pipelineColumn) {
-      console.error('No pipeline column found for user:', userId)
+      console.log('⚠️ No pipeline column found, checking if columns exist...')
 
       // Verificar se já existem colunas para evitar duplicação
       const { data: existingColumns } = await supabase
@@ -604,45 +467,91 @@ async function createDealIfNotExists(contact: any, userId: string) {
         .limit(1)
 
       if (!existingColumns || existingColumns.length === 0) {
+        console.log('➕ Creating default pipeline columns...')
         // Criar colunas padrão apenas se não existirem
         await supabase.rpc('create_default_pipeline_columns', { user_uuid: userId })
+
+        // Tentar novamente buscar a primeira coluna
+        console.log('🔍 Fetching newly created columns...')
+        const { data: newColumn } = await supabase
+          .from('pipeline_columns')
+          .select('id')
+          .eq('user_id', userId)
+          .order('position', { ascending: true })
+          .limit(1)
+          .single()
+
+        if (!newColumn) {
+          console.log('❌ Failed to create or find pipeline columns')
+          return
+        }
+
+        console.log('✅ Using newly created column (ID:', newColumn.id + ')')
+
+        // Criar novo deal com a coluna recém-criada
+        console.log('💾 Creating deal with new column...')
+        const dealData = {
+          user_id: userId,
+          contact_id: contact.id,
+          pipeline_column_id: newColumn.id,
+          title: `Lead - ${contact.name}`,
+          value: 0,
+          currency: 'BRL',
+          status: 'open',
+          notes: 'Lead criado automaticamente via Evolution API'
+        }
+
+        console.log('📋 Deal data:', dealData)
+
+        const { data: newDeal, error: createDealError } = await supabase
+          .from('deals')
+          .insert(dealData)
+          .select()
+          .single()
+
+        if (createDealError) {
+          console.error('❌ Error creating deal:', createDealError)
+          return
+        }
+
+        console.log('✅ New deal created successfully (ID:', newDeal.id + ') for contact:', contact.whatsapp_number)
+        return
       }
-
-      // Tentar novamente buscar a primeira coluna
-      const { data: newColumn } = await supabase
-        .from('pipeline_columns')
-        .select('id')
-        .eq('user_id', userId)
-        .order('position', { ascending: true })
-        .limit(1)
-        .single()
-
-      if (!newColumn) return
+      console.log('❌ Pipeline columns exist but could not fetch them')
+      return
     }
 
-    // Criar novo deal
+    console.log('✅ Found existing pipeline column (ID:', pipelineColumn.id + ')')
+
+    // Criar novo deal com coluna existente
+    console.log('💾 Creating deal with existing column...')
+    const dealData = {
+      user_id: userId,
+      contact_id: contact.id,
+      pipeline_column_id: pipelineColumn.id,
+      title: `Lead - ${contact.name}`,
+      value: 0,
+      currency: 'BRL',
+      status: 'open',
+      notes: 'Lead criado automaticamente via Evolution API'
+    }
+
+    console.log('📋 Deal data:', dealData)
+
     const { data: newDeal, error: createDealError } = await supabase
       .from('deals')
-      .insert({
-        user_id: userId,
-        contact_id: contact.id,
-        pipeline_column_id: pipelineColumn?.id || newColumn?.id,
-        title: `Lead - ${contact.name}`,
-        value: 0,
-        currency: 'BRL',
-        status: 'open',
-        notes: 'Lead criado automaticamente via Evolution API'
-      })
+      .insert(dealData)
       .select()
       .single()
 
     if (createDealError) {
-      console.error('Error creating deal:', createDealError)
+      console.error('❌ Error creating deal:', createDealError)
       return
     }
 
-    console.log('New deal created for contact:', contact.whatsapp_number)
+    console.log('✅ New deal created successfully (ID:', newDeal.id + ') for contact:', contact.whatsapp_number)
+    console.log('🎯 === DEAL CREATION COMPLETED ===')
   } catch (error) {
-    console.error('Error in createDealIfNotExists:', error)
+    console.error('❌ Error in createDealIfNotExists:', error)
   }
 }
