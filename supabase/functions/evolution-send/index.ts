@@ -11,7 +11,6 @@ const supabase = createClient(
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 )
 
-// Função para obter configuração da Evolution API via variáveis de ambiente
 function getEvolutionConfig() {
   const api_url = Deno.env.get('EVOLUTION_API_URL')
   const global_api_key = Deno.env.get('EVOLUTION_API_KEY')
@@ -42,16 +41,8 @@ serve(async (req) => {
         return new Response('Missing required fields', { status: 400 })
       }
 
-      // Get Evolution API configuration from environment variables
-      let config
-      try {
-        config = getEvolutionConfig()
-      } catch (error) {
-        console.error('Evolution API configuration error:', error.message)
-        return new Response('Evolution API not configured', { status: 500 })
-      }
+      const config = getEvolutionConfig()
 
-      // Get WhatsApp settings
       const { data: settings, error: settingsError } = await supabase
         .from('whatsapp_settings')
         .select('*')
@@ -64,7 +55,6 @@ serve(async (req) => {
         return new Response('WhatsApp not connected', { status: 400 })
       }
 
-      // Get contact info
       const { data: contact, error: contactError } = await supabase
         .from('contacts')
         .select('whatsapp_number')
@@ -77,8 +67,8 @@ serve(async (req) => {
         return new Response('Contact not found', { status: 404 })
       }
 
-      // Send message via Evolution API
-      const messagePayload: any = {
+      let endpoint = ''
+      const payload: any = {
         number: `${contact.whatsapp_number}@s.whatsapp.net`,
         options: {
           delay: 1200,
@@ -88,24 +78,28 @@ serve(async (req) => {
       }
 
       if (message_type === 'text') {
-        messagePayload.textMessage = {
-          text: message
-        }
+        endpoint = `${config.api_url}/message/sendText/${settings.evolution_instance_name}`;
+        payload.text = message;
       } else if (message_type === 'media' && media_url) {
-        messagePayload.mediaMessage = {
-          mediatype: 'image', // or video, audio, document
+        endpoint = `${config.api_url}/message/sendMedia/${settings.evolution_instance_name}`;
+        payload.mediaMessage = {
+          mediatype: 'image', // Pode ser 'image', 'video', 'audio', 'document'
           media: media_url,
           caption: message
-        }
+        };
+      } else {
+        return new Response(JSON.stringify({ error: 'Invalid message type or missing media_url' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
 
-      const messageResponse = await fetch(`${config.api_url}/message/sendText/${settings.evolution_instance_name}`, {
+      console.log('Sending message to Evolution API:', payload)
+
+      const messageResponse = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'apikey': config.global_api_key
         },
-        body: JSON.stringify(messagePayload)
+        body: JSON.stringify(payload)
       })
 
       const messageData = await messageResponse.json()
@@ -116,7 +110,6 @@ serve(async (req) => {
         return new Response(`Failed to send message: ${messageData.message || 'Unknown error'}`, { status: 400 })
       }
 
-      // Save message to database
       const { data: savedMessage, error: saveError } = await supabase
         .from('messages')
         .insert({

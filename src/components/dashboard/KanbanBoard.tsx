@@ -152,6 +152,66 @@ export const KanbanBoard = () => {
         }
     }, [user, fetchPipelineData]);
 
+    // Realtime subscription for deals and contacts
+    useEffect(() => {
+        if (!user?.id) return;
+
+        console.log("Setting up realtime subscriptions for deals and contacts");
+
+        // Subscribe to deals changes
+        const dealsChannel = supabase
+            .channel("deals-changes")
+            .on(
+                "postgres_changes",
+                {
+                    event: "*",
+                    schema: "public",
+                    table: "deals",
+                    filter: `user_id=eq.${user.id}`,
+                },
+                (payload) => {
+                    console.log("Deal change detected:", payload);
+
+                    if (payload.eventType === "INSERT") {
+                        toast({
+                            title: "Novo lead criado!",
+                            description: `Um novo card foi adicionado ao pipeline.`,
+                        });
+                    }
+
+                    // Refresh the pipeline data when deals change
+                    fetchPipelineData();
+                }
+            )
+            .subscribe();
+
+        // Subscribe to contacts changes (for when new contacts are created)
+        const contactsChannel = supabase
+            .channel("contacts-changes")
+            .on(
+                "postgres_changes",
+                {
+                    event: "INSERT",
+                    schema: "public",
+                    table: "contacts",
+                    filter: `user_id=eq.${user.id}`,
+                },
+                (payload) => {
+                    console.log("New contact created:", payload);
+                    // Refresh the pipeline data when new contacts are created
+                    fetchPipelineData();
+                }
+            )
+            .subscribe();
+
+        // Cleanup subscriptions
+        return () => {
+            console.log("Cleaning up realtime subscriptions");
+            supabase.removeChannel(dealsChannel);
+            supabase.removeChannel(contactsChannel);
+        };
+    }, [user?.id, fetchPipelineData, toast]);
+
     const handleDragStart = (event: DragStartEvent) => {
         setActiveId(event.active.id as string);
     };
@@ -318,8 +378,8 @@ export const KanbanBoard = () => {
                                         </p>
                                     </div>
                                 </div>
-                                <Button 
-                                    variant="ghost" 
+                                <Button
+                                    variant="ghost"
                                     size="sm"
                                     onClick={() => setSelectedDeal(deal)}
                                 >
@@ -529,19 +589,19 @@ export const KanbanBoard = () => {
                 </DragOverlay>
 
                 {/* Chat Window */}
-            {selectedContact && (
-                <ChatWindow
-                    contact={selectedContact}
-                    onClose={() => setSelectedContact(null)}
-                />
-            )}
+                {selectedContact && (
+                    <ChatWindow
+                        contact={selectedContact}
+                        onClose={() => setSelectedContact(null)}
+                    />
+                )}
 
-            {selectedDeal && (
-                <LeadModal
-                    deal={selectedDeal}
-                    onClose={() => setSelectedDeal(null)}
-                />
-            )}
+                {selectedDeal && (
+                    <LeadModal
+                        deal={selectedDeal}
+                        onClose={() => setSelectedDeal(null)}
+                    />
+                )}
             </div>
         </DndContext>
     );

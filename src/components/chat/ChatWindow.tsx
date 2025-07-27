@@ -262,52 +262,30 @@ export const ChatWindow = ({ contact, onClose }: ChatWindowProps) => {
     ]);
 
     const sendMessage = async () => {
-        if (!newMessage.trim() || sending) return;
+        if (!newMessage.trim() || sending || !user) return;
 
         try {
             setSending(true);
 
-            const { data, error } = await supabase
-                .from("messages")
-                .insert({
-                    content: newMessage.trim(),
-                    contact_id: contact.id,
-                    user_id: user?.id,
-                    is_from_contact: false,
-                    message_type: "text",
-                    timestamp: new Date().toISOString(),
-                })
-                .select()
-                .single();
-
-            if (error) {
-                console.error("Error sending message:", error);
-                toast({
-                    title: "Erro ao enviar mensagem",
-                    description: "Não foi possível enviar a mensagem.",
-                    variant: "destructive",
-                });
-                return;
-            }
-
-            // Call WhatsApp send function
+            // Apenas invoca a função do Supabase.
+            // Ela cuidará de enviar pela API e salvar no banco.
             const { error: sendError } = await supabase.functions.invoke(
-                "whatsapp-send",
+                "evolution-send", // Nome correto da função
                 {
                     body: {
-                        user_id: user?.id,
+                        user_id: user.id,
                         contact_id: contact.id,
                         message: newMessage.trim(),
+                        message_type: "text",
                     },
                 }
             );
 
             if (sendError) {
-                console.error("Error sending WhatsApp message:", sendError);
+                console.error("Error sending message:", sendError);
                 toast({
-                    title: "Erro no WhatsApp",
-                    description:
-                        "Mensagem salva, mas não foi possível enviar pelo WhatsApp.",
+                    title: "Erro ao enviar mensagem",
+                    description: "Não foi possível enviar a mensagem.",
                     variant: "destructive",
                 });
             }
@@ -324,7 +302,6 @@ export const ChatWindow = ({ contact, onClose }: ChatWindowProps) => {
             setSending(false);
         }
     };
-
     const handleKeyPress = (e: React.KeyboardEvent) => {
         if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
