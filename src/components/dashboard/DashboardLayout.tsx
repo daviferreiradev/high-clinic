@@ -5,9 +5,7 @@ import {
     Smartphone,
     Settings,
     LogOut,
-    Bell,
     Search,
-    TestTube2,
     Menu,
     ChevronLeft,
     HelpCircle,
@@ -323,21 +321,10 @@ export const DashboardLayout = () => {
                             </div>
 
                             <div className="flex items-center space-x-4 flex-shrink-0">
-                                <Button variant="outline" size="icon">
-                                    <Bell className="w-4 h-4" />
-                                </Button>
-
                                 <Link to="/evolution-settings">
                                     <Button variant="outline" size="sm">
                                         <Smartphone className="w-4 h-4 mr-2" />
                                         Configurar WhatsApp
-                                    </Button>
-                                </Link>
-
-                                <Link to="/whatsapp-test">
-                                    <Button variant="outline" size="sm">
-                                        <TestTube2 className="w-4 h-4 mr-2" />
-                                        Teste WhatsApp
                                     </Button>
                                 </Link>
                             </div>

@@ -211,7 +211,7 @@ export const DashboardView = ({ onMetricsChange }: DashboardProps) => {
                         <Users className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold text-blue-600">
+                        <div className="text-2xl font-bold text-gray-600">
                             {metrics.loading ? (
                                 <div className="animate-pulse bg-muted h-8 w-16 rounded"></div>
                             ) : (
@@ -236,7 +236,7 @@ export const DashboardView = ({ onMetricsChange }: DashboardProps) => {
                         <TrendingUp className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold text-green-600">
+                        <div className="text-2xl font-bold text-gray-600">
                             {metrics.loading ? (
                                 <div className="animate-pulse bg-muted h-8 w-24 rounded"></div>
                             ) : (
@@ -261,15 +261,7 @@ export const DashboardView = ({ onMetricsChange }: DashboardProps) => {
                         <BarChart3 className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div
-                            className={`text-2xl font-bold ${
-                                metrics.conversionRate >= 50
-                                    ? "text-green-600"
-                                    : metrics.conversionRate >= 25
-                                    ? "text-yellow-600"
-                                    : "text-red-600"
-                            }`}
-                        >
+                        <div className={`text-2xl font-bold text-gray-600`}>
                             {metrics.loading ? (
                                 <div className="animate-pulse bg-muted h-8 w-12 rounded"></div>
                             ) : (
@@ -292,7 +284,7 @@ export const DashboardView = ({ onMetricsChange }: DashboardProps) => {
                         <Calendar className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold text-purple-600">
+                        <div className="text-2xl font-bold text-gray-600">
                             {metrics.loading ? (
                                 <div className="animate-pulse bg-muted h-8 w-8 rounded"></div>
                             ) : (

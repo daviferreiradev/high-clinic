@@ -78,25 +78,10 @@ export default function EvolutionSettings() {
                                                 Teste o envio e recebimento de
                                                 mensagens
                                             </li>
-                                            <li>
-                                                Configure automações se
-                                                necessário
-                                            </li>
-                                            <li>
-                                                Monitore os logs da aplicação
-                                            </li>
                                         </ul>
                                     </div>
 
                                     <div className="flex gap-4">
-                                        <Link
-                                            to="/whatsapp-test"
-                                            className="flex-1"
-                                        >
-                                            <Button className="w-full">
-                                                Testar WhatsApp
-                                            </Button>
-                                        </Link>
                                         <Link to="/" className="flex-1">
                                             <Button
                                                 variant="outline"
