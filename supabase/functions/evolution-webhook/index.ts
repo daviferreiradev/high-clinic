@@ -506,7 +506,19 @@ async function createDealIfNotExists(contact: any, userId: string) {
         const { data: newDeal, error: createDealError } = await supabase
           .from('deals')
           .insert(dealData)
-          .select()
+          .select(`
+        id,
+        title,
+        value,
+        status,
+        created_at,
+        expected_close_date,
+        notes,
+        currency,
+        pipeline_column_id,
+        contact_id,
+        user_id
+      `)
           .single()
 
         if (createDealError) {
@@ -541,7 +553,19 @@ async function createDealIfNotExists(contact: any, userId: string) {
     const { data: newDeal, error: createDealError } = await supabase
       .from('deals')
       .insert(dealData)
-      .select()
+      .select(`
+        id,
+        title,
+        value,
+        status,
+        created_at,
+        expected_close_date,
+        notes,
+        currency,
+        pipeline_column_id,
+        contact_id,
+        user_id
+      `)
       .single()
 
     if (createDealError) {

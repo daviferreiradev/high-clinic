@@ -244,7 +244,7 @@ export const KanbanBoard = () => {
 
         // Subscribe to deals changes
         const dealsChannel = supabase
-            .channel("deals-changes")
+            .channel(`deals-changes-${user.id}`)
             .on(
                 "postgres_changes",
                 {
@@ -253,25 +253,147 @@ export const KanbanBoard = () => {
                     table: "deals",
                     filter: `user_id=eq.${user.id}`,
                 },
-                (payload) => {
+                async (payload) => {
                     console.log("Deal change detected:", payload);
 
                     if (payload.eventType === "INSERT") {
-                        toast({
-                            title: "Novo lead criado!",
-                            description: `Um novo card foi adicionado ao pipeline.`,
+                        // Para INSERT, buscar os dados completos do novo deal incluindo o contato
+                        const { data: newDeal, error } = await supabase
+                            .from("deals")
+                            .select(
+                                `
+                                id,
+                                title,
+                                value,
+                                status,
+                                created_at,
+                                expected_close_date,
+                                notes,
+                                currency,
+                                pipeline_column_id,
+                                contact:contacts(
+                                    id,
+                                    name,
+                                    whatsapp_number,
+                                    profile_picture_url,
+                                    email,
+                                    notes
+                                )
+                            `
+                            )
+                            .eq("id", payload.new.id)
+                            .single();
+
+                        if (!error && newDeal) {
+                            // Atualizar o estado local imediatamente
+                            setColumns((prevColumns) => {
+                                const newColumns = [...prevColumns];
+                                const columnIndex = newColumns.findIndex(
+                                    (col) =>
+                                        col.id === newDeal.pipeline_column_id
+                                );
+
+                                if (columnIndex !== -1) {
+                                    // Adicionar o novo deal à coluna correta
+                                    newColumns[columnIndex] = {
+                                        ...newColumns[columnIndex],
+                                        deals: [
+                                            newDeal,
+                                            ...newColumns[columnIndex].deals,
+                                        ],
+                                    };
+                                }
+
+                                return newColumns;
+                            });
+
+                            toast({
+                                title: "Novo lead criado!",
+                                description: `${
+                                    newDeal.contact?.name || "Novo contato"
+                                } foi adicionado ao pipeline.`,
+                            });
+                        }
+                    } else if (payload.eventType === "UPDATE") {
+                        // Para UPDATE, atualizar diretamente no estado
+                        setColumns((prevColumns) => {
+                            const newColumns = [...prevColumns];
+
+                            // Encontrar e atualizar o deal em todas as colunas
+                            for (let i = 0; i < newColumns.length; i++) {
+                                const dealIndex = newColumns[i].deals.findIndex(
+                                    (deal) => deal.id === payload.new.id
+                                );
+
+                                if (dealIndex !== -1) {
+                                    // Se mudou de coluna
+                                    if (
+                                        newColumns[i].id !==
+                                        payload.new.pipeline_column_id
+                                    ) {
+                                        // Remover da coluna atual
+                                        const [movedDeal] = newColumns[
+                                            i
+                                        ].deals.splice(dealIndex, 1);
+
+                                        // Adicionar na nova coluna
+                                        const newColumnIndex =
+                                            newColumns.findIndex(
+                                                (col) =>
+                                                    col.id ===
+                                                    payload.new
+                                                        .pipeline_column_id
+                                            );
+
+                                        if (newColumnIndex !== -1) {
+                                            newColumns[
+                                                newColumnIndex
+                                            ].deals.unshift({
+                                                ...movedDeal,
+                                                ...payload.new,
+                                            });
+                                        }
+                                    } else {
+                                        // Apenas atualizar os dados
+                                        newColumns[i].deals[dealIndex] = {
+                                            ...newColumns[i].deals[dealIndex],
+                                            ...payload.new,
+                                        };
+                                    }
+                                    break;
+                                }
+                            }
+
+                            return newColumns;
+                        });
+                    } else if (payload.eventType === "DELETE") {
+                        // Para DELETE, remover do estado
+                        setColumns((prevColumns) => {
+                            const newColumns = [...prevColumns];
+
+                            for (let i = 0; i < newColumns.length; i++) {
+                                const dealIndex = newColumns[i].deals.findIndex(
+                                    (deal) => deal.id === payload.old.id
+                                );
+
+                                if (dealIndex !== -1) {
+                                    newColumns[i].deals.splice(dealIndex, 1);
+                                    break;
+                                }
+                            }
+
+                            return newColumns;
                         });
                     }
-
-                    // Refresh the pipeline data when deals change
-                    fetchPipelineData();
                 }
             )
-            .subscribe();
+            .subscribe((status) => {
+                console.log("Deals subscription status:", status);
+            });
 
         // Subscribe to contacts changes (for when new contacts are created)
         const contactsChannel = supabase
-            .channel("contacts-changes")
+            .channel(`contacts-changes-${user.id}`)
             .on(
                 "postgres_changes",
                 {
@@ -282,19 +404,41 @@ export const KanbanBoard = () => {
                 },
                 (payload) => {
                     console.log("New contact created:", payload);
-                    // Refresh the pipeline data when new contacts are created
-                    fetchPipelineData();
+                    // Não precisa fazer nada aqui, pois o deal será criado via webhook
                 }
             )
-            .subscribe();
+            .subscribe((status) => {
+                console.log("Contacts subscription status:", status);
+            });
+
+        // Subscribe to messages for real-time updates when messages arrive
+        const messagesChannel = supabase
+            .channel(`messages-changes-${user.id}`)
+            .on(
+                "postgres_changes",
+                {
+                    event: "INSERT",
+                    schema: "public",
+                    table: "messages",
+                    filter: `user_id=eq.${user.id}`,
+                },
+                (payload) => {
+                    console.log("New message detected:", payload);
+                    // O webhook já cria o deal, apenas log para debug
+                }
+            )
+            .subscribe((status) => {
+                console.log("Messages subscription status:", status);
+            });
 
         // Cleanup subscriptions
         return () => {
             console.log("Cleaning up realtime subscriptions");
             supabase.removeChannel(dealsChannel);
             supabase.removeChannel(contactsChannel);
+            supabase.removeChannel(messagesChannel);
         };
-    }, [user?.id, fetchPipelineData, toast]);
+    }, [user?.id, toast]);
 
     const handleDragStart = (event: DragStartEvent) => {
         setActiveId(event.active.id as string);
