@@ -9,7 +9,7 @@ import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Loader2 } from "lucide-react";
 import NotFound from "./pages/NotFound";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
-import EvolutionSettings from "./pages/EvolutionSettings";
+import WhatsAppSettings from "./pages/WhatsAppSettings";
 
 const queryClient = new QueryClient();
 
@@ -34,8 +34,8 @@ const AppContent = () => {
                 <>
                     <Route path="/" element={<DashboardLayout />} />
                     <Route
-                        path="/evolution-settings"
-                        element={<EvolutionSettings />}
+                        path="/whatsapp-settings"
+                        element={<WhatsAppSettings />}
                     />
                 </>
             ) : (

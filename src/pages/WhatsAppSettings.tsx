@@ -9,10 +9,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Settings, ArrowLeft, Home, AlertCircle } from "lucide-react";
 import { Link } from "react-router-dom";
-import { EvolutionConnection } from "@/components/whatsapp/EvolutionConnection";
+import { WhatsAppConnection } from "@/components/whatsapp/WhatsAppConnection";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
-export default function EvolutionSettings() {
+export default function WhatsAppSettings() {
     const [isConnected, setIsConnected] = useState(false);
 
     return (
@@ -30,10 +30,10 @@ export default function EvolutionSettings() {
                             </Link>
                             <div>
                                 <h1 className="text-2xl font-bold">
-                                    WhatsApp Evolution API
+                                    Configurações do WhatsApp
                                 </h1>
                                 <p className="text-muted-foreground">
-                                    Conecte seu WhatsApp usando Evolution API
+                                    Conecte e gerencie seu WhatsApp Business
                                 </p>
                             </div>
                         </div>
@@ -52,7 +52,7 @@ export default function EvolutionSettings() {
             <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
                 <div className="space-y-6">
                     {/* Componente principal de conexão */}
-                    <EvolutionConnection onConnectionChange={setIsConnected} />
+                    <WhatsAppConnection onConnectionChange={setIsConnected} />
 
                     {/* Instruções */}
 

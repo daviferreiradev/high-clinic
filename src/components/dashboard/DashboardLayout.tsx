@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { EvolutionOnboarding } from "./EvolutionOnboarding";
+import { WhatsAppOnboarding } from "./WhatsAppOnboarding";
 import { DashboardView } from "./DashboardView";
 import { ContactsManager } from "./ContactsManager";
 import { TagsManager } from "./TagsManager";
@@ -55,7 +55,7 @@ export const DashboardLayout = () => {
     };
 
     if (showOnboarding) {
-        return <EvolutionOnboarding onComplete={handleOnboardingComplete} />;
+        return <WhatsAppOnboarding onComplete={handleOnboardingComplete} />;
     }
 
     const renderActiveTab = () => {
@@ -321,7 +321,7 @@ export const DashboardLayout = () => {
                             </div>
 
                             <div className="flex items-center space-x-4 flex-shrink-0">
-                                <Link to="/evolution-settings">
+                                <Link to="/whatsapp-settings">
                                     <Button variant="outline" size="sm">
                                         <Smartphone className="w-4 h-4 mr-2" />
                                         Configurar WhatsApp

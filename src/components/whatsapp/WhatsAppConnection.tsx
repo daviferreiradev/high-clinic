@@ -24,13 +24,13 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/auth/AuthProvider";
 
-interface EvolutionConnectionProps {
+interface WhatsAppConnectionProps {
     onConnectionChange?: (isConnected: boolean) => void;
 }
 
-export const EvolutionConnection = ({
+export const WhatsAppConnection = ({
     onConnectionChange,
-}: EvolutionConnectionProps) => {
+}: WhatsAppConnectionProps) => {
     const { user } = useAuth();
     const { toast } = useToast();
 
@@ -105,7 +105,10 @@ export const EvolutionConnection = ({
                     !data.is_connected
                 ) {
                     startStatusPolling();
-                } else if (data.is_connected || data.connection_status === "disconnected") {
+                } else if (
+                    data.is_connected ||
+                    data.connection_status === "disconnected"
+                ) {
                     // Parar polling se conectado ou desconectado
                     stopStatusPolling();
                 }
@@ -245,7 +248,7 @@ export const EvolutionConnection = ({
 
         setLoading(true);
         setError(null);
-        
+
         // Limpar imediatamente o estado local para evitar loops
         stopStatusPolling();
         setConnectionStatus("disconnected");
@@ -331,11 +334,11 @@ export const EvolutionConnection = ({
         stopStatusPolling();
         maxStatusChecks.current = 0;
 
-        console.log('Starting status polling...');
+        console.log("Starting status polling...");
 
         statusCheckInterval.current = setInterval(async () => {
             if (!user) {
-                console.log('No user, stopping polling');
+                console.log("No user, stopping polling");
                 stopStatusPolling();
                 return;
             }
@@ -344,7 +347,7 @@ export const EvolutionConnection = ({
 
             // Parar após 60 tentativas (3 minutos) para evitar polling infinito
             if (maxStatusChecks.current > 60) {
-                console.log('Max status checks reached, stopping polling');
+                console.log("Max status checks reached, stopping polling");
                 stopStatusPolling();
                 setError("Tempo limite excedido. Tente gerar um novo QR Code.");
                 setConnectionStatus("disconnected");
@@ -363,14 +366,14 @@ export const EvolutionConnection = ({
                 );
 
                 if (error) {
-                    console.error('Error in status polling:', error);
+                    console.error("Error in status polling:", error);
                     return;
                 }
 
-                console.log('Status polling result:', data);
+                console.log("Status polling result:", data);
 
                 if (data.isConnected) {
-                    console.log('Connection established, stopping polling');
+                    console.log("Connection established, stopping polling");
                     stopStatusPolling();
                     await checkConnectionStatus(); // Atualizar todas as informações
                     toast({
@@ -447,10 +450,10 @@ export const EvolutionConnection = ({
                     <div>
                         <CardTitle className="flex items-center gap-2">
                             <Smartphone className="w-5 h-5" />
-                            WhatsApp Evolution API
+                            Conexão WhatsApp
                         </CardTitle>
                         <CardDescription>
-                            Conecte seu WhatsApp usando Evolution API v2
+                            Conecte seu WhatsApp para receber e enviar mensagens
                         </CardDescription>
                     </div>
                     {getStatusBadge()}
@@ -506,7 +509,11 @@ export const EvolutionConnection = ({
                         <div className="flex justify-center">
                             <div className="bg-white p-6 rounded-xl shadow-lg border">
                                 <img
-                                    src={qrCode?.startsWith('data:') ? qrCode : `data:image/png;base64,${qrCode}`}
+                                    src={
+                                        qrCode?.startsWith("data:")
+                                            ? qrCode
+                                            : `data:image/png;base64,${qrCode}`
+                                    }
                                     alt="QR Code WhatsApp"
                                     className="w-64 h-64"
                                 />
