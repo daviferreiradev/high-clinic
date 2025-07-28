@@ -313,6 +313,54 @@ export type Database = {
         }
         Relationships: []
       }
+      tags: {
+        Row: {
+          id: string
+          name: string
+          color: string
+          user_id: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          color?: string
+          user_id: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          color?: string
+          user_id?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      deal_tags: {
+        Row: {
+          id: string
+          deal_id: string
+          tag_id: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          deal_id: string
+          tag_id: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          deal_id?: string
+          tag_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

@@ -33,6 +33,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { DealTagsManager } from "./DealTagsManager";
 
 interface Contact {
     id: string;
@@ -41,6 +42,21 @@ interface Contact {
     profile_picture_url: string | null;
     email: string | null;
     notes: string | null;
+}
+
+interface Tag {
+    id: string;
+    name: string;
+    color: string;
+    user_id: string;
+    created_at: string;
+}
+
+interface DealTag {
+    id: string;
+    deal_id: string;
+    tag_id: string;
+    tag: Tag;
 }
 
 interface Deal {
@@ -53,6 +69,7 @@ interface Deal {
     expected_close_date: string | null;
     notes: string | null;
     currency: string;
+    deal_tags?: DealTag[];
 }
 
 interface LeadModalProps {
@@ -73,6 +90,65 @@ export const LeadModal = ({ deal, onClose }: LeadModalProps) => {
     const [dealData, setDealData] = useState({
         value: deal.value,
     });
+    const [dealTags, setDealTags] = useState<DealTag[]>(deal.deal_tags || []);
+
+    // Function to handle tag changes
+    const handleTagsChange = (newTags: DealTag[]) => {
+        setDealTags(newTags);
+    };
+
+    // Fetch current tags when modal opens
+    useEffect(() => {
+        const fetchDealTags = async () => {
+            if (!deal.id) return;
+
+            try {
+                // First get deal_tags
+                const { data: dealTagsSimple, error: dealTagsError } =
+                    await supabase
+                        .from("deal_tags")
+                        .select("id, deal_id, tag_id")
+                        .eq("deal_id", deal.id);
+
+                if (dealTagsError) {
+                    console.error("Error fetching deal tags:", dealTagsError);
+                    return;
+                }
+
+                if (dealTagsSimple && dealTagsSimple.length > 0) {
+                    // Then get tags for those tag_ids
+                    const tagIds = dealTagsSimple.map((dt) => dt.tag_id);
+                    const { data: tagsData, error: tagsError } = await supabase
+                        .from("tags")
+                        .select("id, name, color, user_id, created_at")
+                        .in("id", tagIds);
+
+                    if (!tagsError && tagsData) {
+                        // Combine deal_tags with their tags
+                        const dealTagsWithTags = dealTagsSimple
+                            .map((dt) => {
+                                const tag = tagsData.find(
+                                    (tag) => tag.id === dt.tag_id
+                                );
+                                return tag
+                                    ? {
+                                          ...dt,
+                                          tag,
+                                      }
+                                    : null;
+                            })
+                            .filter((dt): dt is DealTag => dt !== null);
+
+                        setDealTags(dealTagsWithTags);
+                    }
+                }
+            } catch (error) {
+                console.error("Error fetching deal tags:", error);
+            }
+        };
+
+        fetchDealTags();
+    }, [deal.id]);
 
     const getContactInitials = (name: string | null) => {
         if (!name || name.trim() === "") return "?";
@@ -214,17 +290,13 @@ export const LeadModal = ({ deal, onClose }: LeadModalProps) => {
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header */}
-                <div className="bg-card border-b border-border p-4 rounded-t-lg">
+                <div
+                    className={`bg-card border-b border-border p-4 rounded-t-lg ${
+                        isEditing ? "bg-orange-50 dark:bg-orange-950/20" : ""
+                    }`}
+                >
                     <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-3">
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={onClose}
-                            >
-                                <ArrowLeft className="w-4 h-4" />
-                            </Button>
-
                             <Avatar className="w-10 h-10">
                                 <AvatarImage
                                     src={
@@ -238,44 +310,63 @@ export const LeadModal = ({ deal, onClose }: LeadModalProps) => {
                             </Avatar>
 
                             <div>
-                                <h3 className="font-semibold text-lg">
-                                    {deal.contact.name || "Sem nome"}
-                                </h3>
+                                <div className="flex items-center space-x-2">
+                                    <h3 className="font-semibold text-lg">
+                                        {deal.contact.name || "Sem nome"}
+                                    </h3>
+                                    {isEditing && (
+                                        <Badge
+                                            variant="secondary"
+                                            className="text-xs"
+                                        >
+                                            Editando
+                                        </Badge>
+                                    )}
+                                </div>
                                 <p className="text-sm text-muted-foreground">
                                     {formatWhatsAppNumber(
                                         deal.contact.whatsapp_number
                                     )}
                                 </p>
+                                {/* Tags no header */}
+                                <div className="mt-2">
+                                    <DealTagsManager
+                                        dealId={deal.id}
+                                        dealTags={dealTags}
+                                        onTagsChange={handleTagsChange}
+                                        maxTags={3}
+                                    />
+                                </div>
                             </div>
                         </div>
 
                         <div className="flex items-center space-x-2">
-                            <Badge
-                                variant={
-                                    deal.status === "won"
-                                        ? "default"
-                                        : deal.status === "lost"
-                                        ? "destructive"
-                                        : "secondary"
-                                }
-                            >
-                                {deal.status === "won"
-                                    ? "Ganha"
-                                    : deal.status === "lost"
-                                    ? "Perdida"
-                                    : "Em andamento"}
-                            </Badge>
-
+                            {/* Edit Button */}
                             <Button
-                                variant="ghost"
+                                variant={isEditing ? "default" : "ghost"}
                                 size="icon"
                                 onClick={() => setIsEditing(!isEditing)}
+                                title={
+                                    isEditing
+                                        ? "Cancelar edição"
+                                        : "Editar informações"
+                                }
                             >
                                 {isEditing ? (
                                     <X className="w-4 h-4" />
                                 ) : (
                                     <Edit3 className="w-4 h-4" />
                                 )}
+                            </Button>
+
+                            {/* Close Button */}
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={onClose}
+                                title="Fechar modal"
+                            >
+                                <X className="w-4 h-4" />
                             </Button>
                         </div>
                     </div>
@@ -373,31 +464,6 @@ export const LeadModal = ({ deal, onClose }: LeadModalProps) => {
                                     disabled={!isEditing}
                                     rows={3}
                                 />
-                            </div>
-                        </div>
-
-                        <Separator />
-
-                        {/* Quick Actions */}
-                        <div className="space-y-4">
-                            <h4 className="text-lg font-semibold">
-                                Ações Rápidas
-                            </h4>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                <Button
-                                    variant="outline"
-                                    className="flex items-center justify-center space-x-2"
-                                >
-                                    <MessageSquare className="w-4 h-4" />
-                                    <span>Enviar Mensagem</span>
-                                </Button>
-                                <Button
-                                    variant="outline"
-                                    className="flex items-center justify-center space-x-2"
-                                >
-                                    <Calendar className="w-4 h-4" />
-                                    <span>Agendar Consulta</span>
-                                </Button>
                             </div>
                         </div>
                     </div>

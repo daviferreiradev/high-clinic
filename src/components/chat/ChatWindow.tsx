@@ -12,7 +12,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import {
     ArrowLeft,
     Send,
-    MoreVertical,
+    X,
     MessageSquare,
     Check,
     CheckCheck,
@@ -342,14 +342,6 @@ export const ChatWindow = ({ contact, onClose }: ChatWindowProps) => {
                 <div className="bg-card border-b border-border p-4 rounded-t-lg">
                     <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-3">
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={onClose}
-                            >
-                                <ArrowLeft className="w-4 h-4" />
-                            </Button>
-
                             <Avatar className="w-10 h-10">
                                 <AvatarImage
                                     src={
@@ -397,16 +389,10 @@ export const ChatWindow = ({ contact, onClose }: ChatWindowProps) => {
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                onClick={() => {
-                                    console.log("Manual refresh triggered");
-                                    checkForNewMessages();
-                                }}
-                                title="Atualizar mensagens"
+                                onClick={onClose}
+                                title="Fechar chat"
                             >
-                                <RefreshCw className="w-4 h-4" />
-                            </Button>
-                            <Button variant="ghost" size="icon">
-                                <MoreVertical className="w-4 h-4" />
+                                <X className="w-4 h-4" />
                             </Button>
                         </div>
                     </div>

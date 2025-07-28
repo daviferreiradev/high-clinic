@@ -12,6 +12,7 @@ import { ptBR } from "date-fns/locale";
 import { Separator } from "@/components/ui/separator";
 import { ChatWindow } from "@/components/chat/ChatWindow";
 import { LeadModal } from "./LeadModal";
+import { DealTagsManager } from "./DealTagsManager";
 import {
     DndContext,
     DragEndEvent,
@@ -45,6 +46,21 @@ interface Contact {
     notes: string | null;
 }
 
+interface Tag {
+    id: string;
+    name: string;
+    color: string;
+    user_id: string;
+    created_at: string;
+}
+
+interface DealTag {
+    id: string;
+    deal_id: string;
+    tag_id: string;
+    tag: Tag;
+}
+
 interface Deal {
     id: string;
     title: string;
@@ -55,6 +71,7 @@ interface Deal {
     expected_close_date: string | null;
     notes: string | null;
     currency: string;
+    deal_tags?: DealTag[];
 }
 
 export const KanbanBoard = () => {
@@ -67,6 +84,23 @@ export const KanbanBoard = () => {
     );
     const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
     const [activeId, setActiveId] = useState<string | null>(null);
+
+    // Function to handle tag changes for a specific deal
+    const handleTagsChange = useCallback(
+        (dealId: string, newTags: DealTag[]) => {
+            setColumns((prevColumns) =>
+                prevColumns.map((column) => ({
+                    ...column,
+                    deals: column.deals.map((deal) =>
+                        deal.id === dealId
+                            ? { ...deal, deal_tags: newTags }
+                            : deal
+                    ),
+                }))
+            );
+        },
+        []
+    );
     const sensors = useSensors(
         useSensor(PointerSensor, {
             activationConstraint: {
@@ -123,11 +157,61 @@ export const KanbanBoard = () => {
                 return;
             }
 
+            // Fetch deal tags separately (simplified approach)
+            const dealIds = (dealsData || []).map((deal) => deal.id);
+            let dealTagsWithTags: DealTag[] = [];
+
+            if (dealIds.length > 0) {
+                // First get deal_tags
+                const { data: dealTagsSimple, error: dealTagsSimpleError } =
+                    await supabase
+                        .from("deal_tags")
+                        .select("id, deal_id, tag_id")
+                        .in("deal_id", dealIds);
+
+                if (!dealTagsSimpleError && dealTagsSimple) {
+                    // Then get tags for those tag_ids
+                    const tagIds = dealTagsSimple.map((dt) => dt.tag_id);
+                    if (tagIds.length > 0) {
+                        const { data: tagsData, error: tagsError } =
+                            await supabase
+                                .from("tags")
+                                .select("id, name, color, user_id, created_at")
+                                .in("id", tagIds);
+
+                        if (!tagsError && tagsData) {
+                            // Combine deal_tags with their tags
+                            dealTagsWithTags = dealTagsSimple
+                                .map((dt) => {
+                                    const tag = tagsData.find(
+                                        (tag) => tag.id === dt.tag_id
+                                    );
+                                    return tag
+                                        ? {
+                                              ...dt,
+                                              tag,
+                                          }
+                                        : null;
+                                })
+                                .filter((dt): dt is DealTag => dt !== null);
+                        }
+                    }
+                }
+            }
+
+            // Merge deals with their tags
+            const dealsWithTags = (dealsData || []).map((deal) => ({
+                ...deal,
+                deal_tags: dealTagsWithTags.filter(
+                    (dt) => dt.deal_id === deal.id
+                ),
+            }));
+
             // Group deals by pipeline column
             const columnsWithDeals: PipelineColumn[] = (columnsData || []).map(
                 (column) => ({
                     ...column,
-                    deals: (dealsData || []).filter(
+                    deals: dealsWithTags.filter(
                         (deal) => deal.pipeline_column_id === column.id
                     ),
                 })
@@ -389,26 +473,22 @@ export const KanbanBoard = () => {
 
                             {/* Deal Info */}
                             <div>
-                                <div className="flex items-center justify-between">
+                                <div className="flex items-center justify-between mb-2">
                                     <span className="text-lg font-bold text-success">
                                         {formatCurrency(deal.value)}
                                     </span>
-                                    <Badge
-                                        variant={
-                                            deal.status === "won"
-                                                ? "default"
-                                                : deal.status === "lost"
-                                                ? "destructive"
-                                                : "secondary"
+                                </div>
+
+                                {/* Tags Section */}
+                                <div className="min-h-[24px]">
+                                    <DealTagsManager
+                                        dealId={deal.id}
+                                        dealTags={deal.deal_tags || []}
+                                        onTagsChange={(newTags) =>
+                                            handleTagsChange(deal.id, newTags)
                                         }
-                                        className="text-xs"
-                                    >
-                                        {deal.status === "won"
-                                            ? "Ganho"
-                                            : deal.status === "lost"
-                                            ? "Perdido"
-                                            : "Aberto"}
-                                    </Badge>
+                                        maxTags={3}
+                                    />
                                 </div>
                             </div>
 
