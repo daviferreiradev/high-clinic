@@ -361,6 +361,27 @@ export type Database = {
         }
         Relationships: []
       }
+      contact_tags: {
+        Row: {
+          id: string
+          contact_id: string
+          tag_id: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          contact_id: string
+          tag_id: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          contact_id?: string
+          tag_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

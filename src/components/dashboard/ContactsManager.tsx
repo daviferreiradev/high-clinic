@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { ContactTagsManager } from "./ContactTagsManager";
 
 interface Contact {
     id: string;
@@ -31,6 +32,22 @@ interface Contact {
     created_at: string | null;
     updated_at: string | null;
     user_id: string;
+    contact_tags?: ContactTag[];
+}
+
+interface Tag {
+    id: string;
+    name: string;
+    color: string;
+    user_id: string;
+    created_at: string;
+}
+
+interface ContactTag {
+    id: string;
+    contact_id: string;
+    tag_id: string;
+    tag: Tag;
 }
 
 export const ContactsManager = () => {
@@ -47,18 +64,68 @@ export const ContactsManager = () => {
         try {
             setContactsLoading(true);
 
-            const { data, error } = await supabase
+            // Fetch contacts
+            const { data: contactsData, error: contactsError } = await supabase
                 .from("contacts")
                 .select("*")
                 .eq("user_id", user.id)
                 .order("created_at", { ascending: false });
 
-            if (error) {
-                console.error("Error fetching contacts:", error);
+            if (contactsError) {
+                console.error("Error fetching contacts:", contactsError);
                 return;
             }
 
-            setContacts(data || []);
+            // Fetch contact tags for all contacts
+            const contactIds = (contactsData || []).map(
+                (contact) => contact.id
+            );
+            let contactTagsWithTags: ContactTag[] = [];
+
+            if (contactIds.length > 0) {
+                // First get contact_tags
+                const {
+                    data: contactTagsSimple,
+                    error: contactTagsSimpleError,
+                } = await supabase
+                    .from("contact_tags")
+                    .select("id, contact_id, tag_id")
+                    .in("contact_id", contactIds);
+
+                if (!contactTagsSimpleError && contactTagsSimple) {
+                    // Then get tags for those tag_ids
+                    const tagIds = contactTagsSimple.map((ct) => ct.tag_id);
+                    if (tagIds.length > 0) {
+                        const { data: tagsData, error: tagsError } =
+                            await supabase
+                                .from("tags")
+                                .select("id, name, color, user_id, created_at")
+                                .in("id", tagIds);
+
+                        if (!tagsError && tagsData) {
+                            // Combine contact_tags with their tags
+                            contactTagsWithTags = contactTagsSimple
+                                .map((ct) => {
+                                    const tag = tagsData.find(
+                                        (tag) => tag.id === ct.tag_id
+                                    );
+                                    return tag ? { ...ct, tag } : null;
+                                })
+                                .filter((ct): ct is ContactTag => ct !== null);
+                        }
+                    }
+                }
+            }
+
+            // Merge contacts with their tags
+            const contactsWithTags = (contactsData || []).map((contact) => ({
+                ...contact,
+                contact_tags: contactTagsWithTags.filter(
+                    (ct) => ct.contact_id === contact.id
+                ),
+            }));
+
+            setContacts(contactsWithTags);
         } catch (error) {
             console.error("Error fetching contacts:", error);
         } finally {
@@ -407,6 +474,43 @@ export const ContactsManager = () => {
                                                         </div>
                                                     )}
                                                 </div>
+                                                {/* Contact Tags */}
+                                                {contact.contact_tags &&
+                                                    contact.contact_tags
+                                                        .length > 0 && (
+                                                        <div className="mb-2">
+                                                            <ContactTagsManager
+                                                                contactId={
+                                                                    contact.id
+                                                                }
+                                                                contactTags={
+                                                                    contact.contact_tags
+                                                                }
+                                                                onTagsChange={(
+                                                                    newTags
+                                                                ) => {
+                                                                    setContacts(
+                                                                        (
+                                                                            prevContacts
+                                                                        ) =>
+                                                                            prevContacts.map(
+                                                                                (
+                                                                                    c
+                                                                                ) =>
+                                                                                    c.id ===
+                                                                                    contact.id
+                                                                                        ? {
+                                                                                              ...c,
+                                                                                              contact_tags:
+                                                                                                  newTags,
+                                                                                          }
+                                                                                        : c
+                                                                            )
+                                                                    );
+                                                                }}
+                                                            />
+                                                        </div>
+                                                    )}
                                                 <div className="text-xs text-muted-foreground">
                                                     Adicionado em{" "}
                                                     {formatDate(

@@ -5,14 +5,16 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { MessageSquare, Plus, MoreHorizontal, Mail } from "lucide-react";
+import { MessageSquare, MoreHorizontal, Mail } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Separator } from "@/components/ui/separator";
 import { ChatWindow } from "@/components/chat/ChatWindow";
 import { LeadModal } from "./LeadModal";
+import { ContactModal } from "./ContactModal";
 import { DealTagsManager } from "./DealTagsManager";
+import { ContactTagsManager } from "./ContactTagsManager";
 import { ColumnMenuActions } from "./ColumnMenuActions";
 import { AddColumnButton } from "./AddColumnButton";
 import { arrayMove } from "@/lib/array-utils";
@@ -28,6 +30,7 @@ import {
     DragOverEvent,
     closestCenter,
 } from "@dnd-kit/core";
+import { Contact, Deal, DealTag, PipelineColumn, Tag } from "@/types/dashboard";
 import {
     SortableContext,
     verticalListSortingStrategy,
@@ -35,50 +38,6 @@ import {
 } from "@dnd-kit/sortable";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-interface PipelineColumn {
-    id: string;
-    name: string;
-    color: string;
-    position: number;
-    deals: Deal[];
-}
-
-interface Contact {
-    id: string;
-    name: string | null;
-    whatsapp_number: string;
-    profile_picture_url: string | null;
-    email: string | null;
-    notes: string | null;
-}
-
-interface Tag {
-    id: string;
-    name: string;
-    color: string;
-    user_id: string;
-    created_at: string;
-}
-
-interface DealTag {
-    id: string;
-    deal_id: string;
-    tag_id: string;
-    tag: Tag;
-}
-
-interface Deal {
-    id: string;
-    title: string;
-    value: number;
-    status: string;
-    contact: Contact;
-    created_at: string;
-    expected_close_date: string | null;
-    notes: string | null;
-    currency: string;
-    deal_tags?: DealTag[];
-}
 
 export const KanbanBoard = () => {
     const { user } = useAuth();
@@ -88,6 +47,8 @@ export const KanbanBoard = () => {
     const [selectedContact, setSelectedContact] = useState<Contact | null>(
         null
     );
+    const [selectedContactForModal, setSelectedContactForModal] =
+        useState<Contact | null>(null);
     const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
     const [activeId, setActiveId] = useState<string | null>(null);
     const [activeType, setActiveType] = useState<"card" | "column" | null>(
@@ -113,6 +74,7 @@ export const KanbanBoard = () => {
         },
         []
     );
+
     const sensors = useSensors(
         useSensor(PointerSensor, {
             activationConstraint: {
@@ -157,7 +119,8 @@ export const KanbanBoard = () => {
             whatsapp_number,
             profile_picture_url,
             email,
-            notes
+            notes,
+            created_at
           )
         `
                 )
@@ -229,6 +192,56 @@ export const KanbanBoard = () => {
                 })
             );
 
+            // For the first column ("Novo Lead"), add contact cards (always show all contacts)
+            if (columnsWithDeals.length > 0) {
+                const firstColumn = columnsWithDeals[0];
+
+                // Fetch all contacts for this user (don't filter by deals)
+                const { data: allContacts, error: contactsError } =
+                    await supabase
+                        .from("contacts")
+                        .select(
+                            "id, name, whatsapp_number, profile_picture_url, email, notes, created_at"
+                        )
+                        .eq("user_id", user?.id)
+                        .order("created_at", { ascending: false });
+
+                if (contactsError) {
+                    console.error("Error fetching contacts:", contactsError);
+                } else {
+                    console.log("All contacts for user:", user?.id);
+                }
+
+                if (!contactsError && allContacts) {
+                    console.log("Found total contacts:", allContacts.length);
+
+                    // Create contact cards for all contacts (they will always appear in first column)
+                    const contactCards = allContacts.map((contact) => ({
+                        id: `contact-${contact.id}`, // Prefix to distinguish from real deals
+                        title: contact.name || "Contato sem nome",
+                        value: 0,
+                        status: "open" as const,
+                        contact: contact,
+                        created_at: contact.created_at,
+                        expected_close_date: null,
+                        notes: "sakndklas",
+                        currency: "BRL",
+                        pipeline_column_id: firstColumn.id,
+                        deal_tags: [],
+                        isContact: true, // Flag to identify this is a contact card, not a deal
+                    }));
+
+                    console.log("Created contact cards:", contactCards.length);
+
+                    // Add contact cards to the first column (they coexist with deals)
+                    firstColumn.deals = [...firstColumn.deals, ...contactCards];
+                    console.log(
+                        "First column now has cards:",
+                        firstColumn.deals.length
+                    );
+                }
+            }
+
             setColumns(columnsWithDeals);
         } catch (error) {
             console.error("Error fetching pipeline data:", error);
@@ -289,7 +302,8 @@ export const KanbanBoard = () => {
                                     whatsapp_number,
                                     profile_picture_url,
                                     email,
-                                    notes
+                                    notes,
+                                    created_at
                                 )
                             `
                             )
@@ -320,7 +334,7 @@ export const KanbanBoard = () => {
                             });
 
                             toast({
-                                title: "Novo lead criado!",
+                                title: "Novo contato criado!",
                                 description: `${
                                     newDeal.contact?.name || "Novo contato"
                                 } foi adicionado ao pipeline.`,
@@ -416,7 +430,8 @@ export const KanbanBoard = () => {
                 },
                 (payload) => {
                     console.log("New contact created:", payload);
-                    // Não precisa fazer nada aqui, pois o deal será criado via webhook
+                    // Reload pipeline data to include the new contact in the first column
+                    fetchPipelineData();
                 }
             )
             .subscribe((status) => {
@@ -450,7 +465,7 @@ export const KanbanBoard = () => {
             supabase.removeChannel(contactsChannel);
             supabase.removeChannel(messagesChannel);
         };
-    }, [user?.id, toast]);
+    }, [user?.id, toast, fetchPipelineData]);
 
     const handleDragStart = (event: DragStartEvent) => {
         setActiveId(event.active.id as string);
@@ -676,7 +691,7 @@ export const KanbanBoard = () => {
                 <Card className="hover:shadow-md transition-shadow cursor-grab active:cursor-grabbing">
                     <CardContent className="p-4">
                         <div className="space-y-3">
-                            {/* Deal Header */}
+                            {/* Header - Contact or Deal */}
                             <div className="flex items-start justify-between">
                                 <div className="flex items-center space-x-3">
                                     <Avatar className="w-10 h-10">
@@ -704,53 +719,62 @@ export const KanbanBoard = () => {
                                         </p>
                                     </div>
                                 </div>
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => setSelectedDeal(deal)}
-                                >
-                                    <MoreHorizontal className="w-4 h-4" />
-                                </Button>
+                                <div className="flex items-center space-x-1">
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() =>
+                                            deal.isContact
+                                                ? setSelectedContactForModal(
+                                                      deal.contact
+                                                  )
+                                                : setSelectedDeal(deal)
+                                        }
+                                    >
+                                        <MoreHorizontal className="w-4 h-4" />
+                                    </Button>
+                                </div>
                             </div>
 
-                            {/* Deal Info */}
+                            {/* Content - Contact info */}
                             <div>
-                                <div className="flex items-center justify-between mb-2">
-                                    <span className="text-lg font-bold text-success">
-                                        {formatCurrency(deal.value)}
-                                    </span>
-                                </div>
+                                {!deal.isContact && (
+                                    <div className="flex items-center justify-between mb-2">
+                                        <span className="text-lg font-bold text-success">
+                                            {formatCurrency(deal.value)}
+                                        </span>
+                                    </div>
+                                )}
 
-                                {/* Tags Section */}
+                                {/* Tags or Contact Info */}
                                 <div className="min-h-[24px]">
-                                    <DealTagsManager
-                                        dealId={deal.id}
-                                        dealTags={deal.deal_tags || []}
-                                        onTagsChange={(newTags) =>
-                                            handleTagsChange(deal.id, newTags)
-                                        }
-                                        maxTags={3}
-                                    />
+                                    {deal.isContact ? (
+                                        <ContactTagsManager
+                                            contactId={deal.contact.id}
+                                            maxTags={3}
+                                        />
+                                    ) : (
+                                        <DealTagsManager
+                                            dealId={deal.id}
+                                            dealTags={deal.deal_tags || []}
+                                            onTagsChange={(newTags) =>
+                                                handleTagsChange(
+                                                    deal.id,
+                                                    newTags
+                                                )
+                                            }
+                                            maxTags={3}
+                                        />
+                                    )}
                                 </div>
                             </div>
 
                             <Separator />
 
-                            {/* Deal Footer */}
+                            {/* Footer - Actions */}
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center space-x-2">
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-7 px-2"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            setSelectedContact(deal.contact);
-                                        }}
-                                    >
-                                        <MessageSquare className="w-3 h-3 mr-1" />
-                                        Chat
-                                    </Button>
+                                    {/* Actions space - can be used for other buttons if needed */}
                                 </div>
                                 <span className="text-xs text-muted-foreground">
                                     {formatDistanceToNow(
@@ -862,10 +886,16 @@ export const KanbanBoard = () => {
                                         <p className="text-sm">
                                             {isOver
                                                 ? "Solte o card aqui"
-                                                : "Nenhum lead nesta etapa"}
+                                                : column.name === "Novo Lead" ||
+                                                  column.position === 0
+                                                ? "Nenhum contato/lead"
+                                                : "Nenhum deal nesta etapa"}
                                         </p>
                                         <p className="text-xs mt-1">
-                                            Arraste cards aqui
+                                            {column.name === "Novo Lead" ||
+                                            column.position === 0
+                                                ? "Contatos aparecerão aqui"
+                                                : "Arraste cards aqui"}
                                         </p>
                                     </div>
                                 </CardContent>
@@ -990,6 +1020,40 @@ export const KanbanBoard = () => {
                     <ChatWindow
                         contact={selectedContact}
                         onClose={() => setSelectedContact(null)}
+                    />
+                )}
+
+                {/* Contact Modal */}
+                {selectedContactForModal && (
+                    <ContactModal
+                        contact={selectedContactForModal}
+                        onClose={() => setSelectedContactForModal(null)}
+                        onOpenChat={(contact) => {
+                            setSelectedContact(contact);
+                            setSelectedContactForModal(null);
+                        }}
+                        onContactUpdate={(updatedContact) => {
+                            // Update the contact in columns
+                            setColumns((prevColumns) =>
+                                prevColumns.map((column) => ({
+                                    ...column,
+                                    deals: column.deals.map((deal) =>
+                                        deal.isContact &&
+                                        deal.contact.id === updatedContact.id
+                                            ? {
+                                                  ...deal,
+                                                  contact: updatedContact,
+                                                  title:
+                                                      updatedContact.name ||
+                                                      "Contato sem nome",
+                                              }
+                                            : deal
+                                    ),
+                                }))
+                            );
+                            // Update the selected contact modal
+                            setSelectedContactForModal(updatedContact);
+                        }}
                     />
                 )}
 

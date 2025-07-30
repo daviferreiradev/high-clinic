@@ -29,46 +29,7 @@ import { MoreHorizontal, Edit, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useToast } from "@/hooks/use-toast";
-
-interface Deal {
-    id: string;
-    title: string;
-    value: number;
-    status: string;
-    created_at: string;
-    expected_close_date: string | null;
-    notes: string | null;
-    currency: string;
-    pipeline_column_id: string;
-    contact: {
-        id: string;
-        name: string | null;
-        whatsapp_number: string;
-        profile_picture_url: string | null;
-        email: string | null;
-        notes: string | null;
-    };
-    deal_tags?: {
-        id: string;
-        deal_id: string;
-        tag_id: string;
-        tag: {
-            id: string;
-            name: string;
-            color: string;
-            user_id: string;
-            created_at: string;
-        };
-    }[];
-}
-
-interface PipelineColumn {
-    id: string;
-    name: string;
-    color: string;
-    position: number;
-    deals: Deal[];
-}
+import { PipelineColumn } from "@/types/dashboard";
 
 interface ColumnMenuActionsProps {
     column: PipelineColumn;
