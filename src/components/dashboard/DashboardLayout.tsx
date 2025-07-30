@@ -213,11 +213,11 @@ export const DashboardLayout = () => {
                                     ? "justify-center px-0"
                                     : "justify-start"
                             }`}
-                            title={sidebarCollapsed ? "Analytics" : ""}
+                            title={sidebarCollapsed ? "Relatórios" : ""}
                         >
                             <BarChart3 className="w-4 h-4 flex-shrink-0" />
                             {!sidebarCollapsed && (
-                                <span className="ml-2">Analytics</span>
+                                <span className="ml-2">Relatórios</span>
                             )}
                         </Button>
                         <Button
