@@ -193,14 +193,14 @@ export const ColumnMenuActions = ({
                         onClick={() => setIsRenameDialogOpen(true)}
                     >
                         <Edit className="w-4 h-4 mr-2" />
-                        Renomear coluna
+                        Renomear
                     </DropdownMenuItem>
                     <DropdownMenuItem
                         onClick={() => setIsDeleteDialogOpen(true)}
                         className="text-destructive focus:text-destructive"
                     >
                         <Trash2 className="w-4 h-4 mr-2" />
-                        Excluir coluna
+                        Excluir
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>

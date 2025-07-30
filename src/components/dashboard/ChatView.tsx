@@ -152,6 +152,67 @@ export const ChatView = () => {
         }
     }, [user, loadContacts]);
 
+    // Configurar subscription para novos contatos
+    useEffect(() => {
+        if (!user) return;
+
+        console.log("Setting up contacts realtime subscription");
+
+        const contactsChannel = supabase
+            .channel(`chat-contacts-${user.id}`)
+            .on(
+                "postgres_changes",
+                {
+                    event: "*",
+                    schema: "public",
+                    table: "contacts",
+                    filter: `user_id=eq.${user.id}`,
+                },
+                (payload) => {
+                    console.log("Real-time contact change:", payload);
+
+                    if (payload.eventType === "INSERT") {
+                        const newContact = payload.new as Contact;
+                        setContacts((prev) => {
+                            const exists = prev.some(
+                                (contact) => contact.id === newContact.id
+                            );
+                            if (exists) return prev;
+                            return [newContact, ...prev];
+                        });
+                    } else if (payload.eventType === "UPDATE") {
+                        setContacts((prev) =>
+                            prev.map((contact) =>
+                                contact.id === payload.new.id
+                                    ? { ...contact, ...payload.new }
+                                    : contact
+                            )
+                        );
+                    } else if (payload.eventType === "DELETE") {
+                        setContacts((prev) =>
+                            prev.filter(
+                                (contact) => contact.id !== payload.old.id
+                            )
+                        );
+                        // Se o contato deletado estava selecionado, limpar seleção
+                        if (selectedContact?.id === payload.old.id) {
+                            setSelectedContact(null);
+                            setMessages([]);
+                            setDeals([]);
+                        }
+                    }
+                }
+            )
+            .subscribe((status) => {
+                console.log("Contacts subscription status:", status);
+            });
+
+        return () => {
+            console.log("Unsubscribing from contacts");
+            contactsChannel.unsubscribe();
+        };
+    }, [user, selectedContact]);
+
     // Carregar mensagens quando um contato é selecionado
     useEffect(() => {
         if (selectedContact) {
@@ -160,33 +221,172 @@ export const ChatView = () => {
         }
     }, [selectedContact, loadMessages, loadDeals]);
 
+    // Configurar subscription para mensagens em tempo real
+    useEffect(() => {
+        if (!selectedContact || !user) return;
+
+        console.log(
+            `Setting up realtime subscription for contact ${selectedContact.id}`
+        );
+
+        const channel = supabase
+            .channel(`chat-messages-${selectedContact.id}`)
+            .on(
+                "postgres_changes",
+                {
+                    event: "*",
+                    schema: "public",
+                    table: "messages",
+                    filter: `contact_id=eq.${selectedContact.id}`,
+                },
+                (payload) => {
+                    console.log("Real-time message received:", payload);
+
+                    if (payload.eventType === "INSERT") {
+                        const newMessage = payload.new as Message;
+
+                        // Verificar se a mensagem é para o usuário atual
+                        if (newMessage.user_id !== user.id) {
+                            console.log(
+                                "Message not for current user, skipping"
+                            );
+                            return;
+                        }
+
+                        // Verificar se a mensagem já existe para evitar duplicatas
+                        setMessages((prev) => {
+                            const exists = prev.some(
+                                (msg) => msg.id === newMessage.id
+                            );
+                            if (exists) {
+                                console.log("Message already exists, skipping");
+                                return prev;
+                            }
+                            console.log("Adding new message to state");
+                            return [...prev, newMessage];
+                        });
+                    } else if (payload.eventType === "UPDATE") {
+                        setMessages((prev) =>
+                            prev.map((msg) =>
+                                msg.id === payload.new.id
+                                    ? { ...msg, ...payload.new }
+                                    : msg
+                            )
+                        );
+                    } else if (payload.eventType === "DELETE") {
+                        setMessages((prev) =>
+                            prev.filter((msg) => msg.id !== payload.old.id)
+                        );
+                    }
+                }
+            )
+            .subscribe((status) => {
+                console.log(
+                    `Subscription status for contact ${selectedContact.id}:`,
+                    status
+                );
+            });
+
+        return () => {
+            console.log(
+                `Unsubscribing from chat-messages-${selectedContact.id}`
+            );
+            channel.unsubscribe();
+        };
+    }, [selectedContact, user]);
+
+    // Configurar subscription para deals em tempo real
+    useEffect(() => {
+        if (!selectedContact || !user) return;
+
+        console.log(
+            `Setting up deals subscription for contact ${selectedContact.id}`
+        );
+
+        const dealsChannel = supabase
+            .channel(`chat-deals-${selectedContact.id}`)
+            .on(
+                "postgres_changes",
+                {
+                    event: "*",
+                    schema: "public",
+                    table: "deals",
+                    filter: `contact_id=eq.${selectedContact.id}`,
+                },
+                (payload) => {
+                    console.log("Real-time deal change:", payload);
+
+                    if (payload.eventType === "INSERT") {
+                        const newDeal = payload.new as Deal;
+                        if (newDeal.user_id !== user.id) return;
+
+                        setDeals((prev) => {
+                            const exists = prev.some(
+                                (deal) => deal.id === newDeal.id
+                            );
+                            if (exists) return prev;
+                            return [newDeal, ...prev];
+                        });
+                    } else if (payload.eventType === "UPDATE") {
+                        setDeals((prev) =>
+                            prev.map((deal) =>
+                                deal.id === payload.new.id
+                                    ? { ...deal, ...payload.new }
+                                    : deal
+                            )
+                        );
+                    } else if (payload.eventType === "DELETE") {
+                        setDeals((prev) =>
+                            prev.filter((deal) => deal.id !== payload.old.id)
+                        );
+                    }
+                }
+            )
+            .subscribe((status) => {
+                console.log(
+                    `Deals subscription status for contact ${selectedContact.id}:`,
+                    status
+                );
+            });
+
+        return () => {
+            console.log(
+                `Unsubscribing from deals for contact ${selectedContact.id}`
+            );
+            dealsChannel.unsubscribe();
+        };
+    }, [selectedContact, user]);
+
     const sendMessage = async (content: string) => {
-        if (!selectedContact || !content.trim()) return;
+        if (!selectedContact || !content.trim() || !user) return;
 
         try {
-            const newMessage = {
-                content: content.trim(),
-                contact_id: selectedContact.id,
-                user_id: user?.id,
-                is_from_contact: false,
-                message_type: "text",
-                timestamp: new Date().toISOString(),
-            };
+            // Usar a função evolution-send do Supabase para enviar mensagens
+            // Ela cuidará de enviar pela API do Evolution e salvar no banco
+            const { error: sendError } = await supabase.functions.invoke(
+                "evolution-send",
+                {
+                    body: {
+                        user_id: user.id,
+                        contact_id: selectedContact.id,
+                        message: content.trim(),
+                        message_type: "text",
+                    },
+                }
+            );
 
-            const { data, error } = await supabase
-                .from("messages")
-                .insert([newMessage])
-                .select()
-                .single();
+            if (sendError) {
+                console.error("Error sending message:", sendError);
+                toast({
+                    title: "Erro ao enviar mensagem",
+                    description: "Não foi possível enviar a mensagem.",
+                    variant: "destructive",
+                });
+                return;
+            }
 
-            if (error) throw error;
-
-            setMessages((prev) => [...prev, data]);
-
-            toast({
-                title: "Mensagem enviada",
-                description: "Sua mensagem foi enviada com sucesso.",
-            });
+            // A mensagem aparecerá automaticamente via realtime subscription
+            // Não precisamos adicionar manualmente ao estado
         } catch (error) {
             console.error("Erro ao enviar mensagem:", error);
             toast({
@@ -238,7 +438,12 @@ export const ChatView = () => {
 
     const updateDeal = async (
         dealId: string,
-        dealData: Partial<Omit<Deal, "id" | "contact_id" | "user_id" | "created_at" | "updated_at">>
+        dealData: Partial<
+            Omit<
+                Deal,
+                "id" | "contact_id" | "user_id" | "created_at" | "updated_at"
+            >
+        >
     ) => {
         try {
             const { data, error } = await supabase
@@ -252,7 +457,7 @@ export const ChatView = () => {
             if (error) throw error;
 
             setDeals((prev) =>
-                prev.map((deal) => (deal.id === dealId ? data as Deal : deal))
+                prev.map((deal) => (deal.id === dealId ? (data as Deal) : deal))
             );
 
             toast({
