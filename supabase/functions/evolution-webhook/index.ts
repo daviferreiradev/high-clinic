@@ -228,9 +228,9 @@ async function handleMessageUpsert(userId: string, data: any) {
       console.log('✅ Message saved successfully!')
 
       // Criar deal/card no kanban se não existir
-      console.log('🎯 Creating deal if not exists...')
-      await createDealIfNotExists(contact, userId)
-      console.log('✅ Deal creation process completed')
+      // console.log('🎯 Creating deal if not exists...')
+      // await createDealIfNotExists(contact, userId)
+      // console.log('✅ Deal creation process completed')
     }
 
     console.log('=== MESSAGE PROCESSING COMPLETED ===')

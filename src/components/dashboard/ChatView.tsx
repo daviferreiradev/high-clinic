@@ -1,0 +1,367 @@
+import { useState, useEffect, useCallback } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import {
+    Search,
+    Send,
+    User,
+    Plus,
+    TrendingUp,
+    TrendingDown,
+    Clock,
+    DollarSign,
+    MessageSquare,
+} from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { useToast } from "@/hooks/use-toast";
+import { ContactsList } from "@/components/dashboard/chat/ContactsList";
+import { ChatMessages } from "@/components/dashboard/chat/ChatMessages";
+import { DealsPanel } from "@/components/dashboard/chat/DealsPanel";
+
+interface Contact {
+    id: string;
+    name: string | null;
+    whatsapp_number: string;
+    profile_picture_url: string | null;
+    created_at: string;
+}
+
+interface Message {
+    id: string;
+    content: string;
+    timestamp: string;
+    is_from_contact: boolean;
+    contact_id: string;
+    message_type: string;
+    user_id: string;
+    whatsapp_message_id: string | null;
+    created_at: string;
+    media_url: string | null;
+}
+
+interface Deal {
+    id: string;
+    title: string;
+    value: number;
+    status: "open" | "won" | "lost";
+    notes: string | null;
+    expected_close_date: string | null;
+    contact_id: string;
+    user_id: string;
+    pipeline_column_id: string | null;
+    currency: string;
+    created_at: string;
+    updated_at: string;
+}
+
+export const ChatView = () => {
+    const { user } = useAuth();
+    const { toast } = useToast();
+    const [contacts, setContacts] = useState<Contact[]>([]);
+    const [selectedContact, setSelectedContact] = useState<Contact | null>(
+        null
+    );
+    const [messages, setMessages] = useState<Message[]>([]);
+    const [deals, setDeals] = useState<Deal[]>([]);
+    const [searchTerm, setSearchTerm] = useState("");
+    const [loading, setLoading] = useState(true);
+
+    const loadContacts = useCallback(async () => {
+        try {
+            setLoading(true);
+            const { data, error } = await supabase
+                .from("contacts")
+                .select("*")
+                .eq("user_id", user?.id)
+                .order("created_at", { ascending: false });
+
+            if (error) throw error;
+            setContacts(data || []);
+        } catch (error) {
+            console.error("Erro ao carregar contatos:", error);
+            toast({
+                title: "Erro",
+                description: "Não foi possível carregar os contatos.",
+                variant: "destructive",
+            });
+        } finally {
+            setLoading(false);
+        }
+    }, [user?.id, toast]);
+
+    const loadMessages = useCallback(
+        async (contactId: string) => {
+            try {
+                const { data, error } = await supabase
+                    .from("messages")
+                    .select("*")
+                    .eq("contact_id", contactId)
+                    .eq("user_id", user?.id)
+                    .order("timestamp", { ascending: true });
+
+                if (error) throw error;
+                setMessages(data || []);
+            } catch (error) {
+                console.error("Erro ao carregar mensagens:", error);
+                toast({
+                    title: "Erro",
+                    description: "Não foi possível carregar as mensagens.",
+                    variant: "destructive",
+                });
+            }
+        },
+        [user?.id, toast]
+    );
+
+    const loadDeals = useCallback(
+        async (contactId: string) => {
+            try {
+                const { data, error } = await supabase
+                    .from("deals")
+                    .select("*")
+                    .eq("contact_id", contactId)
+                    .eq("user_id", user?.id)
+                    .order("created_at", { ascending: false });
+
+                if (error) throw error;
+                setDeals((data as Deal[]) || []);
+            } catch (error) {
+                console.error("Erro ao carregar negócios:", error);
+                toast({
+                    title: "Erro",
+                    description: "Não foi possível carregar os negócios.",
+                    variant: "destructive",
+                });
+            }
+        },
+        [user?.id, toast]
+    );
+
+    // Carregar contatos
+    useEffect(() => {
+        if (user) {
+            loadContacts();
+        }
+    }, [user, loadContacts]);
+
+    // Carregar mensagens quando um contato é selecionado
+    useEffect(() => {
+        if (selectedContact) {
+            loadMessages(selectedContact.id);
+            loadDeals(selectedContact.id);
+        }
+    }, [selectedContact, loadMessages, loadDeals]);
+
+    const sendMessage = async (content: string) => {
+        if (!selectedContact || !content.trim()) return;
+
+        try {
+            const newMessage = {
+                content: content.trim(),
+                contact_id: selectedContact.id,
+                user_id: user?.id,
+                is_from_contact: false,
+                message_type: "text",
+                timestamp: new Date().toISOString(),
+            };
+
+            const { data, error } = await supabase
+                .from("messages")
+                .insert([newMessage])
+                .select()
+                .single();
+
+            if (error) throw error;
+
+            setMessages((prev) => [...prev, data]);
+
+            toast({
+                title: "Mensagem enviada",
+                description: "Sua mensagem foi enviada com sucesso.",
+            });
+        } catch (error) {
+            console.error("Erro ao enviar mensagem:", error);
+            toast({
+                title: "Erro",
+                description: "Não foi possível enviar a mensagem.",
+                variant: "destructive",
+            });
+        }
+    };
+
+    const createDeal = async (
+        dealData: Omit<
+            Deal,
+            "id" | "contact_id" | "user_id" | "created_at" | "updated_at"
+        >
+    ) => {
+        if (!selectedContact) return;
+
+        try {
+            const newDeal = {
+                ...dealData,
+                contact_id: selectedContact.id,
+                user_id: user?.id,
+            };
+
+            const { data, error } = await supabase
+                .from("deals")
+                .insert([newDeal])
+                .select()
+                .single();
+
+            if (error) throw error;
+
+            setDeals((prev) => [data as Deal, ...prev]);
+
+            toast({
+                title: "Negócio criado",
+                description: "O negócio foi criado com sucesso.",
+            });
+        } catch (error) {
+            console.error("Erro ao criar negócio:", error);
+            toast({
+                title: "Erro",
+                description: "Não foi possível criar o negócio.",
+                variant: "destructive",
+            });
+        }
+    };
+
+    const updateDeal = async (
+        dealId: string,
+        dealData: Partial<Omit<Deal, "id" | "contact_id" | "user_id" | "created_at" | "updated_at">>
+    ) => {
+        try {
+            const { data, error } = await supabase
+                .from("deals")
+                .update(dealData)
+                .eq("id", dealId)
+                .eq("user_id", user?.id)
+                .select()
+                .single();
+
+            if (error) throw error;
+
+            setDeals((prev) =>
+                prev.map((deal) => (deal.id === dealId ? data as Deal : deal))
+            );
+
+            toast({
+                title: "Negócio atualizado",
+                description: "O negócio foi atualizado com sucesso.",
+            });
+        } catch (error) {
+            console.error("Erro ao atualizar negócio:", error);
+            toast({
+                title: "Erro",
+                description: "Não foi possível atualizar o negócio.",
+                variant: "destructive",
+            });
+        }
+    };
+
+    const deleteDeal = async (dealId: string) => {
+        try {
+            const { error } = await supabase
+                .from("deals")
+                .delete()
+                .eq("id", dealId)
+                .eq("user_id", user?.id);
+
+            if (error) throw error;
+
+            setDeals((prev) => prev.filter((deal) => deal.id !== dealId));
+
+            toast({
+                title: "Negócio excluído",
+                description: "O negócio foi excluído com sucesso.",
+            });
+        } catch (error) {
+            console.error("Erro ao excluir negócio:", error);
+            toast({
+                title: "Erro",
+                description: "Não foi possível excluir o negócio.",
+                variant: "destructive",
+            });
+        }
+    };
+
+    const filteredContacts = contacts.filter(
+        (contact) =>
+            contact.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            contact.whatsapp_number.includes(searchTerm)
+    );
+
+    return (
+        <div className="flex h-full bg-background">
+            {/* Coluna da esquerda - Lista de contatos */}
+            <div className="w-80 border-r border-border flex flex-col">
+                <div className="p-4 border-b border-border">
+                    <h2 className="text-lg font-semibold mb-3">Conversas</h2>
+                    <div className="relative">
+                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                        <Input
+                            placeholder="Buscar contatos..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="pl-10"
+                        />
+                    </div>
+                </div>
+                <ContactsList
+                    contacts={filteredContacts}
+                    selectedContact={selectedContact}
+                    onSelectContact={setSelectedContact}
+                    loading={loading}
+                />
+            </div>
+
+            {/* Coluna central - Chat */}
+            <div className="flex-1 flex flex-col">
+                {selectedContact ? (
+                    <ChatMessages
+                        contact={selectedContact}
+                        messages={messages}
+                        onSendMessage={sendMessage}
+                    />
+                ) : (
+                    <div className="flex-1 flex items-center justify-center text-muted-foreground">
+                        <div className="text-center">
+                            <MessageSquare className="w-16 h-16 mx-auto mb-4 opacity-50" />
+                            <p className="text-lg">
+                                Selecione uma conversa para começar
+                            </p>
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            {/* Coluna da direita - Informações e negócios */}
+            <div className="w-96 border-l border-border">
+                {selectedContact ? (
+                    <DealsPanel
+                        contact={selectedContact}
+                        deals={deals}
+                        onCreateDeal={createDeal}
+                        onUpdateDeal={updateDeal}
+                        onDeleteDeal={deleteDeal}
+                    />
+                ) : (
+                    <div className="p-4 text-center text-muted-foreground">
+                        <User className="w-16 h-16 mx-auto mb-4 opacity-50" />
+                        <p>Selecione um contato para ver as informações</p>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+};

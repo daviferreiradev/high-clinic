@@ -155,10 +155,10 @@ BEGIN
     INSERT INTO public.pipeline_columns (user_id, name, color, position, is_default)
     VALUES 
         (user_uuid, 'Novo Lead', '#3B82F6', 1, true),
-        (user_uuid, 'Em Consulta', '#F59E0B', 2, true),
-        (user_uuid, 'Orçamento Enviado', '#8B5CF6', 3, true),
-        (user_uuid, 'Agendado', '#10B981', 4, true),
-        (user_uuid, 'Procedimento Realizado', '#059669', 5, true);
+        (user_uuid, 'Contato Iniciado', '#F59E0B', 2, true),
+        (user_uuid, 'Consulta Agendada', '#8B5CF6', 3, true),
+        (user_uuid, 'Follow-up', '#10B981', 4, true),
+        (user_uuid, 'Atendimento Realizado', '#059669', 5, true);
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 

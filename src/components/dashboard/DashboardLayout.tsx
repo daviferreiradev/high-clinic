@@ -14,6 +14,7 @@ import {
     MessageCircle,
     BarChart3,
     Users,
+    Zap,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -25,12 +26,14 @@ import { QuickResponsesManager } from "./QuickResponsesManager";
 import { AnalyticsView } from "./AnalyticsView";
 import { SettingsView } from "./SettingsView";
 import { HelpCenter } from "./HelpCenter";
+import { ChatView } from "./ChatView";
 import { Link } from "react-router-dom";
 
 export const DashboardLayout = () => {
     const { user, signOut } = useAuth();
     const [activeTab, setActiveTab] = useState<
         | "pipeline"
+        | "chat"
         | "analytics"
         | "settings"
         | "help"
@@ -62,6 +65,8 @@ export const DashboardLayout = () => {
         switch (activeTab) {
             case "pipeline":
                 return <DashboardView />;
+            case "chat":
+                return <ChatView />;
             case "contacts":
                 return <ContactsManager />;
             case "tags":
@@ -133,6 +138,21 @@ export const DashboardLayout = () => {
                             )}
                         </Button>
                         <Button
+                            variant={activeTab === "chat" ? "default" : "ghost"}
+                            onClick={() => setActiveTab("chat")}
+                            className={`w-full ${
+                                sidebarCollapsed
+                                    ? "justify-center px-0"
+                                    : "justify-start"
+                            }`}
+                            title={sidebarCollapsed ? "Chat" : ""}
+                        >
+                            <MessageCircle className="w-4 h-4 flex-shrink-0" />
+                            {!sidebarCollapsed && (
+                                <span className="ml-2">Chat</span>
+                            )}
+                        </Button>
+                        <Button
                             variant={
                                 activeTab === "contacts" ? "default" : "ghost"
                             }
@@ -178,7 +198,7 @@ export const DashboardLayout = () => {
                             }`}
                             title={sidebarCollapsed ? "Respostas Rápidas" : ""}
                         >
-                            <MessageCircle className="w-4 h-4 flex-shrink-0" />
+                            <Zap className="w-4 h-4 flex-shrink-0" />
                             {!sidebarCollapsed && (
                                 <span className="ml-2">Respostas Rápidas</span>
                             )}

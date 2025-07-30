@@ -13,6 +13,9 @@ import { Separator } from "@/components/ui/separator";
 import { ChatWindow } from "@/components/chat/ChatWindow";
 import { LeadModal } from "./LeadModal";
 import { DealTagsManager } from "./DealTagsManager";
+import { ColumnMenuActions } from "./ColumnMenuActions";
+import { AddColumnButton } from "./AddColumnButton";
+import { arrayMove } from "@/lib/array-utils";
 import {
     DndContext,
     DragEndEvent,
@@ -22,10 +25,13 @@ import {
     useSensor,
     useSensors,
     useDroppable,
+    DragOverEvent,
+    closestCenter,
 } from "@dnd-kit/core";
 import {
     SortableContext,
     verticalListSortingStrategy,
+    horizontalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -84,6 +90,12 @@ export const KanbanBoard = () => {
     );
     const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
     const [activeId, setActiveId] = useState<string | null>(null);
+    const [activeType, setActiveType] = useState<"card" | "column" | null>(
+        null
+    );
+    const [originalColumnOrder, setOriginalColumnOrder] = useState<
+        PipelineColumn[]
+    >([]);
 
     // Function to handle tag changes for a specific deal
     const handleTagsChange = useCallback(
@@ -442,87 +454,173 @@ export const KanbanBoard = () => {
 
     const handleDragStart = (event: DragStartEvent) => {
         setActiveId(event.active.id as string);
+
+        // Determine if we're dragging a card or column
+        const isDraggingColumn = columns.some(
+            (col) => col.id === event.active.id
+        );
+        setActiveType(isDraggingColumn ? "column" : "card");
+
+        // Store original column order for potential rollback
+        setOriginalColumnOrder([...columns]);
     };
 
     const handleDragEnd = async (event: DragEndEvent) => {
         const { active, over } = event;
         setActiveId(null);
+        setActiveType(null);
 
         if (!over) return;
 
-        const dealId = active.id as string;
-        const newColumnId = over.id as string;
+        const activeId = active.id as string;
+        const overId = over.id as string;
 
-        // Find the deal and its current column
-        const currentColumn = columns.find((col) =>
-            col.deals.some((deal) => deal.id === dealId)
-        );
+        if (activeType === "column") {
+            // Handle column reordering
+            const oldIndex = columns.findIndex((col) => col.id === activeId);
+            const newIndex = columns.findIndex((col) => col.id === overId);
 
-        if (!currentColumn || currentColumn.id === newColumnId) return;
+            if (oldIndex !== newIndex) {
+                const newColumns = arrayMove(columns, oldIndex, newIndex);
 
-        // Update the deal in the database
-        try {
-            const { error } = await supabase
-                .from("deals")
-                .update({ pipeline_column_id: newColumnId })
-                .eq("id", dealId);
+                // Update positions in database
+                try {
+                    const updates = newColumns.map((col, index) => ({
+                        id: col.id,
+                        position: index,
+                    }));
 
-            if (error) {
-                console.error("Error updating deal:", error);
-                toast({
-                    title: "Erro ao mover card",
-                    description:
-                        "Não foi possível mover o card. Tente novamente.",
-                    variant: "destructive",
-                });
+                    for (const update of updates) {
+                        const { error } = await supabase
+                            .from("pipeline_columns")
+                            .update({ position: update.position })
+                            .eq("id", update.id)
+                            .eq("user_id", user?.id);
+
+                        if (error) {
+                            console.error(
+                                "Error updating column position:",
+                                error
+                            );
+                            // Rollback on error
+                            setColumns(originalColumnOrder);
+                            toast({
+                                title: "Erro ao reordenar colunas",
+                                description:
+                                    "Não foi possível reordenar as colunas. Tente novamente.",
+                                variant: "destructive",
+                            });
+                            return;
+                        }
+                    }
+
+                    // Update local state with new positions
+                    setColumns(
+                        newColumns.map((col, index) => ({
+                            ...col,
+                            position: index,
+                        }))
+                    );
+
+                    toast({
+                        title: "Colunas reordenadas",
+                        description:
+                            "As colunas foram reordenadas com sucesso!",
+                    });
+                } catch (error) {
+                    console.error("Error reordering columns:", error);
+                    setColumns(originalColumnOrder);
+                    toast({
+                        title: "Erro inesperado",
+                        description:
+                            "Ocorreu um erro inesperado. Tente novamente.",
+                        variant: "destructive",
+                    });
+                }
+            }
+        } else {
+            // Handle card movement (existing logic with fallback)
+            const dealId = activeId;
+            const newColumnId = overId;
+
+            // Find the deal and its current column
+            const currentColumn = columns.find((col) =>
+                col.deals.some((deal) => deal.id === dealId)
+            );
+
+            if (!currentColumn || currentColumn.id === newColumnId) return;
+
+            // Check if target column exists
+            const targetColumn = columns.find((col) => col.id === newColumnId);
+            if (!targetColumn) {
+                // Fallback: return card to original position without showing error
+                console.log(
+                    "Target column not found, keeping card in original position"
+                );
                 return;
             }
 
-            // Update local state
-            setColumns((prevColumns) => {
-                const newColumns = prevColumns.map((column) => {
-                    if (column.id === currentColumn.id) {
-                        // Remove deal from current column
-                        return {
-                            ...column,
-                            deals: column.deals.filter(
-                                (deal) => deal.id !== dealId
-                            ),
-                        };
-                    } else if (column.id === newColumnId) {
-                        // Add deal to new column
-                        const dealToMove = currentColumn.deals.find(
-                            (deal) => deal.id === dealId
-                        );
-                        if (dealToMove) {
+            // Update the deal in the database
+            try {
+                const { error } = await supabase
+                    .from("deals")
+                    .update({ pipeline_column_id: newColumnId })
+                    .eq("id", dealId);
+
+                if (error) {
+                    console.error("Error updating deal:", error);
+                    // Fallback: don't show error toast, just keep in original position
+                    console.log(
+                        "Failed to update deal, keeping in original position"
+                    );
+                    return;
+                }
+
+                // Update local state
+                setColumns((prevColumns) => {
+                    const newColumns = prevColumns.map((column) => {
+                        if (column.id === currentColumn.id) {
+                            // Remove deal from current column
                             return {
                                 ...column,
-                                deals: [
-                                    ...column.deals,
-                                    {
-                                        ...dealToMove,
-                                        pipeline_column_id: newColumnId,
-                                    },
-                                ],
+                                deals: column.deals.filter(
+                                    (deal) => deal.id !== dealId
+                                ),
                             };
+                        } else if (column.id === newColumnId) {
+                            // Add deal to new column
+                            const dealToMove = currentColumn.deals.find(
+                                (deal) => deal.id === dealId
+                            );
+                            if (dealToMove) {
+                                return {
+                                    ...column,
+                                    deals: [
+                                        ...column.deals,
+                                        {
+                                            ...dealToMove,
+                                            pipeline_column_id: newColumnId,
+                                        },
+                                    ],
+                                };
+                            }
                         }
-                    }
-                    return column;
+                        return column;
+                    });
+                    return newColumns;
                 });
-                return newColumns;
-            });
 
-            toast({
-                title: "Card movido",
-                description: "O card foi movido com sucesso!",
-            });
-        } catch (error) {
-            console.error("Error moving deal:", error);
-            toast({
-                title: "Erro ao mover card",
-                description: "Ocorreu um erro inesperado. Tente novamente.",
-                variant: "destructive",
-            });
+                toast({
+                    title: "Card movido",
+                    description: "O card foi movido com sucesso!",
+                });
+            } catch (error) {
+                console.error("Error moving deal:", error);
+                // Fallback: don't show error toast, just keep in original position
+                console.log(
+                    "Exception moving deal, keeping in original position"
+                );
+            }
         }
     };
 
@@ -671,20 +769,45 @@ export const KanbanBoard = () => {
         );
     };
 
-    // Droppable Column Component
-    const DroppableColumn = ({ column }: { column: PipelineColumn }) => {
-        const { setNodeRef, isOver } = useDroppable({ id: column.id });
+    // Droppable Column Component (now sortable)
+    const SortableColumn = ({ column }: { column: PipelineColumn }) => {
+        const {
+            attributes,
+            listeners,
+            setNodeRef,
+            transform,
+            transition,
+            isDragging,
+        } = useSortable({ id: column.id });
+
+        const { setNodeRef: setDroppableRef, isOver } = useDroppable({
+            id: column.id,
+        });
+
+        const style = {
+            transform: CSS.Transform.toString(transform),
+            transition,
+            opacity: isDragging ? 0.5 : 1,
+        };
 
         return (
             <div
-                ref={setNodeRef}
+                ref={(node) => {
+                    setNodeRef(node);
+                    setDroppableRef(node);
+                }}
+                style={style}
                 className={`flex-shrink-0 w-80 transition-colors ${
                     isOver ? "bg-primary/5" : ""
                 }`}
             >
                 <div className="space-y-4">
                     {/* Column Header */}
-                    <div className="flex items-center justify-between">
+                    <div
+                        className="flex items-center justify-between cursor-grab active:cursor-grabbing"
+                        {...attributes}
+                        {...listeners}
+                    >
                         <div className="flex items-center space-x-2">
                             <div
                                 className="w-3 h-3 rounded-full"
@@ -699,9 +822,12 @@ export const KanbanBoard = () => {
                                 {column.deals.length}
                             </Badge>
                         </div>
-                        <Button variant="ghost" size="sm">
-                            <MoreHorizontal className="w-4 h-4" />
-                        </Button>
+                        <div onClick={(e) => e.stopPropagation()}>
+                            <ColumnMenuActions
+                                column={column}
+                                onColumnUpdated={fetchPipelineData}
+                            />
+                        </div>
                     </div>
 
                     {/* Column Content */}
@@ -782,28 +908,75 @@ export const KanbanBoard = () => {
     return (
         <DndContext
             sensors={sensors}
+            collisionDetection={closestCenter}
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
         >
             <div className="space-y-6">
-                <div className="flex overflow-x-auto pb-4 gap-6 min-h-[600px]">
-                    {columns.map((column) => (
-                        <DroppableColumn key={column.id} column={column} />
-                    ))}
-                </div>
+                <SortableContext
+                    items={columns.map((col) => col.id)}
+                    strategy={horizontalListSortingStrategy}
+                >
+                    <div className="flex overflow-x-auto pb-4 gap-6 min-h-[600px]">
+                        {columns.map((column) => (
+                            <SortableColumn key={column.id} column={column} />
+                        ))}
+                        <AddColumnButton
+                            onColumnAdded={fetchPipelineData}
+                            columnsCount={columns.length}
+                        />
+                    </div>
+                </SortableContext>
 
                 {/* Drag Overlay */}
                 <DragOverlay>
                     {activeId ? (
                         <div className="rotate-3 opacity-95">
                             {(() => {
-                                // Find the deal being dragged
-                                for (const column of columns) {
-                                    const deal = column.deals.find(
-                                        (d) => d.id === activeId
+                                if (activeType === "column") {
+                                    const column = columns.find(
+                                        (col) => col.id === activeId
                                     );
-                                    if (deal) {
-                                        return <DraggableCard deal={deal} />;
+                                    if (column) {
+                                        return (
+                                            <div className="flex-shrink-0 w-80 bg-background border rounded-lg shadow-lg">
+                                                <div className="p-4">
+                                                    <div className="flex items-center space-x-2">
+                                                        <div
+                                                            className="w-3 h-3 rounded-full"
+                                                            style={{
+                                                                backgroundColor:
+                                                                    column.color,
+                                                            }}
+                                                        />
+                                                        <h3 className="font-semibold text-lg">
+                                                            {column.name}
+                                                        </h3>
+                                                        <Badge
+                                                            variant="secondary"
+                                                            className="text-xs"
+                                                        >
+                                                            {
+                                                                column.deals
+                                                                    .length
+                                                            }
+                                                        </Badge>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    }
+                                } else {
+                                    // Find the deal being dragged
+                                    for (const column of columns) {
+                                        const deal = column.deals.find(
+                                            (d) => d.id === activeId
+                                        );
+                                        if (deal) {
+                                            return (
+                                                <DraggableCard deal={deal} />
+                                            );
+                                        }
                                     }
                                 }
                                 return null;
