@@ -15,7 +15,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
-    MessageSquare,
     Mail,
     Phone,
     Calendar,
@@ -33,7 +32,6 @@ import { ContactTagsManager } from "./ContactTagsManager";
 interface ContactModalProps {
     contact: Contact;
     onClose: () => void;
-    onOpenChat: (contact: Contact) => void;
     onContactUpdate?: (updatedContact: Contact) => void;
 }
 
@@ -56,7 +54,6 @@ interface DealWithColumn {
 export const ContactModal = ({
     contact,
     onClose,
-    onOpenChat,
     onContactUpdate,
 }: ContactModalProps) => {
     const { user } = useAuth();
@@ -256,15 +253,6 @@ export const ContactModal = ({
                                     >
                                         <Edit2 className="w-4 h-4 mr-1" />
                                         Editar
-                                    </Button>
-                                    <Button
-                                        onClick={() => onOpenChat(contact)}
-                                        className="flex items-center space-x-2"
-                                        size="sm"
-                                        variant="outline"
-                                    >
-                                        <MessageSquare className="w-4 h-4" />
-                                        <span>Chat</span>
                                     </Button>
                                 </>
                             )}

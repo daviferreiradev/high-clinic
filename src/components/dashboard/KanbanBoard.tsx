@@ -529,7 +529,18 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                             {/* Footer - Actions */}
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center space-x-2">
-                                    {/* Actions space - can be used for other buttons if needed */}
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            onOpenChat?.(deal.contact);
+                                        }}
+                                        className="h-6 px-2 flex items-center space-x-1"
+                                    >
+                                        <MessageSquare className="w-3 h-3" />
+                                        <span className="text-xs">Chat</span>
+                                    </Button>
                                 </div>
                                 <span className="text-xs text-muted-foreground">
                                     {formatDistanceToNow(
@@ -783,14 +794,6 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                     <ContactModal
                         contact={selectedContactForModal}
                         onClose={() => setSelectedContactForModal(null)}
-                        onOpenChat={(contact) => {
-                            if (onOpenChat) {
-                                onOpenChat(contact);
-                            } else {
-                                setSelectedContact(contact);
-                            }
-                            setSelectedContactForModal(null);
-                        }}
                         onContactUpdate={(updatedContact) => {
                             // Update the contact in columns
                             setColumns((prevColumns) =>
