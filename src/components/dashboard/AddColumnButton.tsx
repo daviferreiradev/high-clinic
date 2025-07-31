@@ -104,7 +104,7 @@ export const AddColumnButton = ({
                     <CardContent className="p-3">
                         <div className="flex items-center justify-center text-muted-foreground">
                             <Plus className="w-5 h-5 mr-2 opacity-60" />
-                            <h3 className="font-medium">
+                            <h3 className="text-sm font-medium">
                                 Adicionar nova coluna
                             </h3>
                         </div>
