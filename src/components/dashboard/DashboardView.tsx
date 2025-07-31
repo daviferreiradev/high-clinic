@@ -1,8 +1,13 @@
 import { Button } from "@/components/ui/button";
 import { Filter, Calendar } from "lucide-react";
 import { KanbanBoard } from "./KanbanBoard";
+import { Contact } from "@/types/dashboard";
 
-export const DashboardView = () => {
+interface DashboardViewProps {
+    onOpenChat?: (contact: Contact) => void;
+}
+
+export const DashboardView = ({ onOpenChat }: DashboardViewProps) => {
     return (
         <div className="space-y-6 min-w-0 p-8">
             <div className="flex items-center justify-between flex-wrap gap-4">
@@ -28,7 +33,7 @@ export const DashboardView = () => {
             </div>
 
             <div className="min-w-0">
-                <KanbanBoard />
+                <KanbanBoard onOpenChat={onOpenChat} />
             </div>
         </div>
     );

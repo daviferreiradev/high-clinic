@@ -37,7 +37,11 @@ import {
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-export const KanbanBoard = () => {
+interface KanbanBoardProps {
+    onOpenChat?: (contact: Contact) => void;
+}
+
+export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
     const { user } = useAuth();
     const { toast } = useToast();
     const [columns, setColumns] = useState<PipelineColumn[]>([]);
@@ -780,7 +784,11 @@ export const KanbanBoard = () => {
                         contact={selectedContactForModal}
                         onClose={() => setSelectedContactForModal(null)}
                         onOpenChat={(contact) => {
-                            setSelectedContact(contact);
+                            if (onOpenChat) {
+                                onOpenChat(contact);
+                            } else {
+                                setSelectedContact(contact);
+                            }
                             setSelectedContactForModal(null);
                         }}
                         onContactUpdate={(updatedContact) => {

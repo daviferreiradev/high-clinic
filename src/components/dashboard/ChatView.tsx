@@ -62,7 +62,11 @@ interface Deal {
     updated_at: string;
 }
 
-export const ChatView = () => {
+interface ChatViewProps {
+    initialContact?: Contact | null;
+}
+
+export const ChatView = ({ initialContact }: ChatViewProps) => {
     const { user } = useAuth();
     const { toast } = useToast();
     const [contacts, setContacts] = useState<Contact[]>([]);
@@ -151,6 +155,13 @@ export const ChatView = () => {
             loadContacts();
         }
     }, [user, loadContacts]);
+
+    // Definir contato inicial quando fornecido
+    useEffect(() => {
+        if (initialContact) {
+            setSelectedContact(initialContact);
+        }
+    }, [initialContact]);
 
     // Configurar subscription para novos contatos
     useEffect(() => {

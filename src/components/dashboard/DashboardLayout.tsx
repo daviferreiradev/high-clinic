@@ -24,6 +24,7 @@ import { AnalyticsView } from "./AnalyticsView";
 import { SettingsView } from "./SettingsView";
 import { HelpCenter } from "./HelpCenter";
 import { ChatView } from "./ChatView";
+import { Contact } from "@/types/dashboard";
 
 export const DashboardLayout = () => {
     const { user, signOut } = useAuth();
@@ -39,9 +40,24 @@ export const DashboardLayout = () => {
     >("pipeline");
     const [showOnboarding, setShowOnboarding] = useState(false);
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+    const [selectedChatContact, setSelectedChatContact] =
+        useState<Contact | null>(null);
 
     const handleOnboardingComplete = () => {
         setShowOnboarding(false);
+    };
+
+    const handleOpenChat = (contact: Contact) => {
+        setSelectedChatContact(contact);
+        setActiveTab("chat");
+    };
+
+    // Limpar contato selecionado quando sair da aba de chat
+    const handleTabChange = (tab: typeof activeTab) => {
+        if (activeTab === "chat" && tab !== "chat") {
+            setSelectedChatContact(null);
+        }
+        setActiveTab(tab);
     };
 
     const getUserInitials = (name: string) => {
@@ -60,9 +76,9 @@ export const DashboardLayout = () => {
     const renderActiveTab = () => {
         switch (activeTab) {
             case "pipeline":
-                return <DashboardView />;
+                return <DashboardView onOpenChat={handleOpenChat} />;
             case "chat":
-                return <ChatView />;
+                return <ChatView initialContact={selectedChatContact} />;
             case "contacts":
                 return <ContactsManager />;
             case "tags":
@@ -76,7 +92,7 @@ export const DashboardLayout = () => {
             case "help":
                 return <HelpCenter />;
             default:
-                return <DashboardView />;
+                return <DashboardView onOpenChat={handleOpenChat} />;
         }
     };
 
@@ -120,7 +136,7 @@ export const DashboardLayout = () => {
                             variant={
                                 activeTab === "pipeline" ? "default" : "ghost"
                             }
-                            onClick={() => setActiveTab("pipeline")}
+                            onClick={() => handleTabChange("pipeline")}
                             className={`w-full ${
                                 sidebarCollapsed
                                     ? "justify-center px-0"
@@ -135,7 +151,7 @@ export const DashboardLayout = () => {
                         </Button>
                         <Button
                             variant={activeTab === "chat" ? "default" : "ghost"}
-                            onClick={() => setActiveTab("chat")}
+                            onClick={() => handleTabChange("chat")}
                             className={`w-full ${
                                 sidebarCollapsed
                                     ? "justify-center px-0"
@@ -152,7 +168,7 @@ export const DashboardLayout = () => {
                             variant={
                                 activeTab === "contacts" ? "default" : "ghost"
                             }
-                            onClick={() => setActiveTab("contacts")}
+                            onClick={() => handleTabChange("contacts")}
                             className={`w-full ${
                                 sidebarCollapsed
                                     ? "justify-center px-0"
@@ -167,7 +183,7 @@ export const DashboardLayout = () => {
                         </Button>
                         <Button
                             variant={activeTab === "tags" ? "default" : "ghost"}
-                            onClick={() => setActiveTab("tags")}
+                            onClick={() => handleTabChange("tags")}
                             className={`w-full ${
                                 sidebarCollapsed
                                     ? "justify-center px-0"
@@ -186,7 +202,7 @@ export const DashboardLayout = () => {
                                     ? "default"
                                     : "ghost"
                             }
-                            onClick={() => setActiveTab("quick-responses")}
+                            onClick={() => handleTabChange("quick-responses")}
                             className={`w-full ${
                                 sidebarCollapsed
                                     ? "justify-center px-0"
@@ -203,7 +219,7 @@ export const DashboardLayout = () => {
                             variant={
                                 activeTab === "analytics" ? "default" : "ghost"
                             }
-                            onClick={() => setActiveTab("analytics")}
+                            onClick={() => handleTabChange("analytics")}
                             className={`w-full ${
                                 sidebarCollapsed
                                     ? "justify-center px-0"
@@ -220,7 +236,7 @@ export const DashboardLayout = () => {
                             variant={
                                 activeTab === "settings" ? "default" : "ghost"
                             }
-                            onClick={() => setActiveTab("settings")}
+                            onClick={() => handleTabChange("settings")}
                             className={`w-full ${
                                 sidebarCollapsed
                                     ? "justify-center px-0"
@@ -235,7 +251,7 @@ export const DashboardLayout = () => {
                         </Button>
                         <Button
                             variant={activeTab === "help" ? "default" : "ghost"}
-                            onClick={() => setActiveTab("help")}
+                            onClick={() => handleTabChange("help")}
                             className={`w-full ${
                                 sidebarCollapsed
                                     ? "justify-center px-0"

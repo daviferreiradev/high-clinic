@@ -258,12 +258,10 @@ export const ContactModal = ({
                                         Editar
                                     </Button>
                                     <Button
-                                        onClick={() => {
-                                            onOpenChat(contact);
-                                            onClose();
-                                        }}
+                                        onClick={() => onOpenChat(contact)}
                                         className="flex items-center space-x-2"
                                         size="sm"
+                                        variant="outline"
                                     >
                                         <MessageSquare className="w-4 h-4" />
                                         <span>Chat</span>
