@@ -109,7 +109,9 @@ export const DashboardLayout = () => {
                     <div className="p-4 border-b border-sidebar-border flex items-center justify-between">
                         {!sidebarCollapsed && (
                             <h1 className="text-xl font-bold">
-                                <span className="text-white">HighClinic</span>
+                                <span className="text-white tracking-wider">
+                                    High | Clinic
+                                </span>
                             </h1>
                         )}
                         <Button

@@ -587,11 +587,11 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                     setDroppableRef(node);
                 }}
                 style={style}
-                className={`flex-shrink-0 w-80 transition-colors ${
+                className={`flex-shrink-0 w-80 h-full flex flex-col transition-colors ${
                     isOver ? "bg-primary/5" : ""
                 }`}
             >
-                <div className="space-y-4">
+                <div className="flex flex-col h-full space-y-4">
                     {/* Column Header */}
                     <div
                         className="flex items-center justify-between cursor-grab active:cursor-grabbing"
@@ -622,7 +622,7 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
 
                     {/* Column Content */}
                     <div
-                        className={`space-y-3 min-h-[400px] p-3 rounded-lg border-2 border-dashed transition-all ${
+                        className={`space-y-3 flex-1 p-3 rounded-lg border-2 border-dashed transition-all overflow-y-auto ${
                             isOver
                                 ? "border-primary bg-primary/10"
                                 : "border-transparent hover:border-muted-foreground/20"
@@ -708,12 +708,12 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
         >
-            <div className="space-y-6">
+            <div className="flex flex-col h-full">
                 <SortableContext
                     items={columns.map((col) => col.id)}
                     strategy={horizontalListSortingStrategy}
                 >
-                    <div className="flex overflow-x-auto pb-4 gap-6 min-h-[600px]">
+                    <div className="flex overflow-x-auto gap-6 h-full pb-4 custom-horizontal-scroll">
                         {columns.map((column) => (
                             <SortableColumn key={column.id} column={column} />
                         ))}
