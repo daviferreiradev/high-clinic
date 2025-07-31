@@ -11,9 +11,7 @@ import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Separator } from "@/components/ui/separator";
 import { ChatWindow } from "@/components/chat/ChatWindow";
-import { LeadModal } from "./LeadModal";
 import { ContactModal } from "./ContactModal";
-import { DealTagsManager } from "./DealTagsManager";
 import { ContactTagsManager } from "./ContactTagsManager";
 import { ColumnMenuActions } from "./ColumnMenuActions";
 import { AddColumnButton } from "./AddColumnButton";
@@ -30,7 +28,7 @@ import {
     DragOverEvent,
     closestCenter,
 } from "@dnd-kit/core";
-import { Contact, Deal, DealTag, PipelineColumn, Tag } from "@/types/dashboard";
+import { Contact, Deal, PipelineColumn, Tag } from "@/types/dashboard";
 import {
     SortableContext,
     verticalListSortingStrategy,
@@ -44,12 +42,14 @@ export const KanbanBoard = () => {
     const { toast } = useToast();
     const [columns, setColumns] = useState<PipelineColumn[]>([]);
     const [loading, setLoading] = useState(true);
+    const [contactPositions, setContactPositions] = useState<{
+        [contactId: string]: string;
+    }>({});
     const [selectedContact, setSelectedContact] = useState<Contact | null>(
         null
     );
     const [selectedContactForModal, setSelectedContactForModal] =
         useState<Contact | null>(null);
-    const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
     const [activeId, setActiveId] = useState<string | null>(null);
     const [activeType, setActiveType] = useState<"card" | "column" | null>(
         null
@@ -57,23 +57,6 @@ export const KanbanBoard = () => {
     const [originalColumnOrder, setOriginalColumnOrder] = useState<
         PipelineColumn[]
     >([]);
-
-    // Function to handle tag changes for a specific deal
-    const handleTagsChange = useCallback(
-        (dealId: string, newTags: DealTag[]) => {
-            setColumns((prevColumns) =>
-                prevColumns.map((column) => ({
-                    ...column,
-                    deals: column.deals.map((deal) =>
-                        deal.id === dealId
-                            ? { ...deal, deal_tags: newTags }
-                            : deal
-                    ),
-                }))
-            );
-        },
-        []
-    );
 
     const sensors = useSensors(
         useSensor(PointerSensor, {
@@ -87,6 +70,15 @@ export const KanbanBoard = () => {
         try {
             setLoading(true);
 
+            // Load contact positions from localStorage
+            const savedPositions = localStorage.getItem(
+                `contactPositions_${user?.id}`
+            );
+            const loadedContactPositions = savedPositions
+                ? JSON.parse(savedPositions)
+                : {};
+            setContactPositions(loadedContactPositions);
+
             // Fetch pipeline columns
             const { data: columnsData, error: columnsError } = await supabase
                 .from("pipeline_columns")
@@ -99,104 +91,20 @@ export const KanbanBoard = () => {
                 return;
             }
 
-            // Fetch deals with contacts
-            const { data: dealsData, error: dealsError } = await supabase
-                .from("deals")
-                .select(
-                    `
-          id,
-          title,
-          value,
-          status,
-          created_at,
-          expected_close_date,
-          notes,
-          currency,
-          pipeline_column_id,
-          contact:contacts(
-            id,
-            name,
-            whatsapp_number,
-            profile_picture_url,
-            email,
-            notes,
-            created_at
-          )
-        `
-                )
-                .eq("user_id", user?.id)
-                .order("created_at", { ascending: false });
-
-            if (dealsError) {
-                console.error("Error fetching deals:", dealsError);
-                return;
-            }
-
-            // Fetch deal tags separately (simplified approach)
-            const dealIds = (dealsData || []).map((deal) => deal.id);
-            let dealTagsWithTags: DealTag[] = [];
-
-            if (dealIds.length > 0) {
-                // First get deal_tags
-                const { data: dealTagsSimple, error: dealTagsSimpleError } =
-                    await supabase
-                        .from("deal_tags")
-                        .select("id, deal_id, tag_id")
-                        .in("deal_id", dealIds);
-
-                if (!dealTagsSimpleError && dealTagsSimple) {
-                    // Then get tags for those tag_ids
-                    const tagIds = dealTagsSimple.map((dt) => dt.tag_id);
-                    if (tagIds.length > 0) {
-                        const { data: tagsData, error: tagsError } =
-                            await supabase
-                                .from("tags")
-                                .select("id, name, color, user_id, created_at")
-                                .in("id", tagIds);
-
-                        if (!tagsError && tagsData) {
-                            // Combine deal_tags with their tags
-                            dealTagsWithTags = dealTagsSimple
-                                .map((dt) => {
-                                    const tag = tagsData.find(
-                                        (tag) => tag.id === dt.tag_id
-                                    );
-                                    return tag
-                                        ? {
-                                              ...dt,
-                                              tag,
-                                          }
-                                        : null;
-                                })
-                                .filter((dt): dt is DealTag => dt !== null);
-                        }
-                    }
-                }
-            }
-
-            // Merge deals with their tags
-            const dealsWithTags = (dealsData || []).map((deal) => ({
-                ...deal,
-                deal_tags: dealTagsWithTags.filter(
-                    (dt) => dt.deal_id === deal.id
-                ),
-            }));
-
-            // Group deals by pipeline column
+            // Remove deals fetching since we only want contacts
+            // Group deals by pipeline column - start with empty deals
             const columnsWithDeals: PipelineColumn[] = (columnsData || []).map(
                 (column) => ({
                     ...column,
-                    deals: dealsWithTags.filter(
-                        (deal) => deal.pipeline_column_id === column.id
-                    ),
+                    deals: [], // Start with empty deals, we'll add contacts
                 })
             );
 
-            // For the first column ("Novo Lead"), add contact cards (always show all contacts)
+            // Fetch all contacts for this user and distribute them based on saved positions
             if (columnsWithDeals.length > 0) {
                 const firstColumn = columnsWithDeals[0];
 
-                // Fetch all contacts for this user (don't filter by deals)
+                // Fetch all contacts for this user
                 const { data: allContacts, error: contactsError } =
                     await supabase
                         .from("contacts")
@@ -215,30 +123,40 @@ export const KanbanBoard = () => {
                 if (!contactsError && allContacts) {
                     console.log("Found total contacts:", allContacts.length);
 
-                    // Create contact cards for all contacts (they will always appear in first column)
-                    const contactCards = allContacts.map((contact) => ({
-                        id: `contact-${contact.id}`, // Prefix to distinguish from real deals
-                        title: contact.name || "Contato sem nome",
-                        value: 0,
-                        status: "open" as const,
-                        contact: contact,
-                        created_at: contact.created_at,
-                        expected_close_date: null,
-                        notes: "sakndklas",
-                        currency: "BRL",
-                        pipeline_column_id: firstColumn.id,
-                        deal_tags: [],
-                        isContact: true, // Flag to identify this is a contact card, not a deal
-                    }));
+                    // Create contact cards and distribute them based on saved positions
+                    allContacts.forEach((contact) => {
+                        const savedColumnId =
+                            loadedContactPositions[contact.id];
+                        const targetColumnId = savedColumnId || firstColumn.id; // Default to first column if no saved position
 
-                    console.log("Created contact cards:", contactCards.length);
+                        const targetColumnIndex = columnsWithDeals.findIndex(
+                            (col) => col.id === targetColumnId
+                        );
+                        const actualColumnIndex =
+                            targetColumnIndex !== -1 ? targetColumnIndex : 0; // Fallback to first column
 
-                    // Add contact cards to the first column (they coexist with deals)
-                    firstColumn.deals = [...firstColumn.deals, ...contactCards];
-                    console.log(
-                        "First column now has cards:",
-                        firstColumn.deals.length
-                    );
+                        const contactCard = {
+                            id: `contact-${contact.id}`, // Prefix to distinguish from real deals
+                            title: contact.name || "Contato sem nome",
+                            value: 0,
+                            status: "open" as const,
+                            contact: contact,
+                            created_at: contact.created_at,
+                            expected_close_date: null,
+                            notes: "",
+                            currency: "BRL",
+                            pipeline_column_id:
+                                columnsWithDeals[actualColumnIndex].id,
+                            deal_tags: [],
+                            isContact: true, // Flag to identify this is a contact card, not a deal
+                        };
+
+                        columnsWithDeals[actualColumnIndex].deals.push(
+                            contactCard
+                        );
+                    });
+
+                    console.log("Distributed contact cards across columns");
                 }
             }
 
@@ -261,161 +179,11 @@ export const KanbanBoard = () => {
         }
     }, [user, fetchPipelineData]);
 
-    // Realtime subscription for deals and contacts
+    // Realtime subscription for contacts
     useEffect(() => {
         if (!user?.id) return;
 
-        console.log("Setting up realtime subscriptions for deals and contacts");
-
-        // Subscribe to deals changes
-        const dealsChannel = supabase
-            .channel(`deals-changes-${user.id}`)
-            .on(
-                "postgres_changes",
-                {
-                    event: "*",
-                    schema: "public",
-                    table: "deals",
-                    filter: `user_id=eq.${user.id}`,
-                },
-                async (payload) => {
-                    console.log("Deal change detected:", payload);
-
-                    if (payload.eventType === "INSERT") {
-                        // Para INSERT, buscar os dados completos do novo deal incluindo o contato
-                        const { data: newDeal, error } = await supabase
-                            .from("deals")
-                            .select(
-                                `
-                                id,
-                                title,
-                                value,
-                                status,
-                                created_at,
-                                expected_close_date,
-                                notes,
-                                currency,
-                                pipeline_column_id,
-                                contact:contacts(
-                                    id,
-                                    name,
-                                    whatsapp_number,
-                                    profile_picture_url,
-                                    email,
-                                    notes,
-                                    created_at
-                                )
-                            `
-                            )
-                            .eq("id", payload.new.id)
-                            .single();
-
-                        if (!error && newDeal) {
-                            // Atualizar o estado local imediatamente
-                            setColumns((prevColumns) => {
-                                const newColumns = [...prevColumns];
-                                const columnIndex = newColumns.findIndex(
-                                    (col) =>
-                                        col.id === newDeal.pipeline_column_id
-                                );
-
-                                if (columnIndex !== -1) {
-                                    // Adicionar o novo deal à coluna correta
-                                    newColumns[columnIndex] = {
-                                        ...newColumns[columnIndex],
-                                        deals: [
-                                            newDeal,
-                                            ...newColumns[columnIndex].deals,
-                                        ],
-                                    };
-                                }
-
-                                return newColumns;
-                            });
-
-                            toast({
-                                title: "Novo contato criado!",
-                                description: `${
-                                    newDeal.contact?.name || "Novo contato"
-                                } foi adicionado ao pipeline.`,
-                            });
-                        }
-                    } else if (payload.eventType === "UPDATE") {
-                        // Para UPDATE, atualizar diretamente no estado
-                        setColumns((prevColumns) => {
-                            const newColumns = [...prevColumns];
-
-                            // Encontrar e atualizar o deal em todas as colunas
-                            for (let i = 0; i < newColumns.length; i++) {
-                                const dealIndex = newColumns[i].deals.findIndex(
-                                    (deal) => deal.id === payload.new.id
-                                );
-
-                                if (dealIndex !== -1) {
-                                    // Se mudou de coluna
-                                    if (
-                                        newColumns[i].id !==
-                                        payload.new.pipeline_column_id
-                                    ) {
-                                        // Remover da coluna atual
-                                        const [movedDeal] = newColumns[
-                                            i
-                                        ].deals.splice(dealIndex, 1);
-
-                                        // Adicionar na nova coluna
-                                        const newColumnIndex =
-                                            newColumns.findIndex(
-                                                (col) =>
-                                                    col.id ===
-                                                    payload.new
-                                                        .pipeline_column_id
-                                            );
-
-                                        if (newColumnIndex !== -1) {
-                                            newColumns[
-                                                newColumnIndex
-                                            ].deals.unshift({
-                                                ...movedDeal,
-                                                ...payload.new,
-                                            });
-                                        }
-                                    } else {
-                                        // Apenas atualizar os dados
-                                        newColumns[i].deals[dealIndex] = {
-                                            ...newColumns[i].deals[dealIndex],
-                                            ...payload.new,
-                                        };
-                                    }
-                                    break;
-                                }
-                            }
-
-                            return newColumns;
-                        });
-                    } else if (payload.eventType === "DELETE") {
-                        // Para DELETE, remover do estado
-                        setColumns((prevColumns) => {
-                            const newColumns = [...prevColumns];
-
-                            for (let i = 0; i < newColumns.length; i++) {
-                                const dealIndex = newColumns[i].deals.findIndex(
-                                    (deal) => deal.id === payload.old.id
-                                );
-
-                                if (dealIndex !== -1) {
-                                    newColumns[i].deals.splice(dealIndex, 1);
-                                    break;
-                                }
-                            }
-
-                            return newColumns;
-                        });
-                    }
-                }
-            )
-            .subscribe((status) => {
-                console.log("Deals subscription status:", status);
-            });
+        console.log("Setting up realtime subscriptions for contacts");
 
         // Subscribe to contacts changes (for when new contacts are created)
         const contactsChannel = supabase
@@ -451,7 +219,8 @@ export const KanbanBoard = () => {
                 },
                 (payload) => {
                     console.log("New message detected:", payload);
-                    // O webhook já cria o deal, apenas log para debug
+                    // When a new message arrives, a new contact might be created
+                    fetchPipelineData();
                 }
             )
             .subscribe((status) => {
@@ -461,7 +230,6 @@ export const KanbanBoard = () => {
         // Cleanup subscriptions
         return () => {
             console.log("Cleaning up realtime subscriptions");
-            supabase.removeChannel(dealsChannel);
             supabase.removeChannel(contactsChannel);
             supabase.removeChannel(messagesChannel);
         };
@@ -558,44 +326,50 @@ export const KanbanBoard = () => {
             const dealId = activeId;
             const newColumnId = overId;
 
-            // Find the deal and its current column
-            const currentColumn = columns.find((col) =>
-                col.deals.some((deal) => deal.id === dealId)
-            );
+            // Check if this is a contact card (not a real deal)
+            if (dealId.startsWith("contact-")) {
+                // For contact cards, just move them to the new column without creating deals
+                const contactId = dealId.replace("contact-", "");
 
-            if (!currentColumn || currentColumn.id === newColumnId) return;
-
-            // Check if target column exists
-            const targetColumn = columns.find((col) => col.id === newColumnId);
-            if (!targetColumn) {
-                // Fallback: return card to original position without showing error
-                console.log(
-                    "Target column not found, keeping card in original position"
+                // Find the contact
+                const currentColumn = columns.find((col) =>
+                    col.deals.some((deal) => deal.id === dealId)
                 );
-                return;
-            }
 
-            // Update the deal in the database
-            try {
-                const { error } = await supabase
-                    .from("deals")
-                    .update({ pipeline_column_id: newColumnId })
-                    .eq("id", dealId);
+                if (!currentColumn) return;
 
-                if (error) {
-                    console.error("Error updating deal:", error);
-                    // Fallback: don't show error toast, just keep in original position
+                const contactCard = currentColumn.deals.find(
+                    (deal) => deal.id === dealId
+                );
+                if (!contactCard) return;
+
+                // Check if target column exists
+                const targetColumn = columns.find(
+                    (col) => col.id === newColumnId
+                );
+                if (!targetColumn) {
                     console.log(
-                        "Failed to update deal, keeping in original position"
+                        "Target column not found, keeping card in original position"
                     );
                     return;
                 }
 
-                // Update local state
+                // Update contact position in localStorage
+                const newContactPositions = {
+                    ...contactPositions,
+                    [contactId]: newColumnId,
+                };
+                setContactPositions(newContactPositions);
+                localStorage.setItem(
+                    `contactPositions_${user?.id}`,
+                    JSON.stringify(newContactPositions)
+                );
+
+                // Update local state - just move the contact card to the new column
                 setColumns((prevColumns) => {
-                    const newColumns = prevColumns.map((column) => {
+                    return prevColumns.map((column) => {
                         if (column.id === currentColumn.id) {
-                            // Remove deal from current column
+                            // Remove contact card from current column
                             return {
                                 ...column,
                                 deals: column.deals.filter(
@@ -603,39 +377,32 @@ export const KanbanBoard = () => {
                                 ),
                             };
                         } else if (column.id === newColumnId) {
-                            // Add deal to new column
-                            const dealToMove = currentColumn.deals.find(
-                                (deal) => deal.id === dealId
-                            );
-                            if (dealToMove) {
-                                return {
-                                    ...column,
-                                    deals: [
-                                        ...column.deals,
-                                        {
-                                            ...dealToMove,
-                                            pipeline_column_id: newColumnId,
-                                        },
-                                    ],
-                                };
-                            }
+                            // Add contact card to new column
+                            const updatedContactCard = {
+                                ...contactCard,
+                                pipeline_column_id: newColumnId,
+                            };
+                            return {
+                                ...column,
+                                deals: [...column.deals, updatedContactCard],
+                            };
                         }
                         return column;
                     });
-                    return newColumns;
                 });
 
                 toast({
-                    title: "Card movido",
-                    description: "O card foi movido com sucesso!",
+                    title: "Contato movido",
+                    description: "O contato foi movido para a nova coluna!",
                 });
-            } catch (error) {
-                console.error("Error moving deal:", error);
-                // Fallback: don't show error toast, just keep in original position
-                console.log(
-                    "Exception moving deal, keeping in original position"
-                );
+                return;
             }
+
+            // This should not happen anymore since we only have contact cards
+            console.log(
+                "Trying to move a non-contact card, this should not happen"
+            );
+            return;
         }
     };
 
@@ -724,11 +491,9 @@ export const KanbanBoard = () => {
                                         variant="ghost"
                                         size="sm"
                                         onClick={() =>
-                                            deal.isContact
-                                                ? setSelectedContactForModal(
-                                                      deal.contact
-                                                  )
-                                                : setSelectedDeal(deal)
+                                            setSelectedContactForModal(
+                                                deal.contact
+                                            )
                                         }
                                     >
                                         <MoreHorizontal className="w-4 h-4" />
@@ -746,26 +511,12 @@ export const KanbanBoard = () => {
                                     </div>
                                 )}
 
-                                {/* Tags or Contact Info */}
+                                {/* Tags - Always use ContactTagsManager since we only have contacts */}
                                 <div className="min-h-[24px]">
-                                    {deal.isContact ? (
-                                        <ContactTagsManager
-                                            contactId={deal.contact.id}
-                                            maxTags={3}
-                                        />
-                                    ) : (
-                                        <DealTagsManager
-                                            dealId={deal.id}
-                                            dealTags={deal.deal_tags || []}
-                                            onTagsChange={(newTags) =>
-                                                handleTagsChange(
-                                                    deal.id,
-                                                    newTags
-                                                )
-                                            }
-                                            maxTags={3}
-                                        />
-                                    )}
+                                    <ContactTagsManager
+                                        contactId={deal.contact.id}
+                                        maxTags={3}
+                                    />
                                 </div>
                             </div>
 
@@ -1054,13 +805,6 @@ export const KanbanBoard = () => {
                             // Update the selected contact modal
                             setSelectedContactForModal(updatedContact);
                         }}
-                    />
-                )}
-
-                {selectedDeal && (
-                    <LeadModal
-                        deal={selectedDeal}
-                        onClose={() => setSelectedDeal(null)}
                     />
                 )}
             </div>

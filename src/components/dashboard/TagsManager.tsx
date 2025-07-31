@@ -240,9 +240,6 @@ export const TagsManager = () => {
                         </DialogHeader>
                         <div className="space-y-4">
                             <div>
-                                <label className="text-sm font-medium">
-                                    Nome da Tag
-                                </label>
                                 <Input
                                     placeholder="Digite o nome da tag..."
                                     value={newTagName}

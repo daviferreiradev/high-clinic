@@ -419,11 +419,11 @@ export const ContactModal = ({
                             </div>
                         ) : deals.length === 0 ? (
                             <div className="text-center py-12 bg-muted/30 rounded-lg">
-                                <DollarSign className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                                <DollarSign className="w-12 h-12 text-muted-foreground mx-auto mb-2" />
                                 <p className="text-muted-foreground font-medium">
                                     Nenhum negócio encontrado para este contato
                                 </p>
-                                <p className="text-sm text-muted-foreground mt-2">
+                                <p className="text-sm text-muted-foreground">
                                     Os negócios aparecerão aqui quando forem
                                     criados
                                 </p>
@@ -440,7 +440,7 @@ export const ContactModal = ({
                                                 {deal.title}
                                             </h4>
                                             <div className="flex items-center space-x-4">
-                                                <span className="text-sm font-bold text-green-600">
+                                                <span className="text-sm font-semibold text-green-600">
                                                     {formatCurrency(deal.value)}
                                                 </span>
                                                 <Badge
