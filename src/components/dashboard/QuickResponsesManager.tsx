@@ -6,9 +6,9 @@ import { Input } from "@/components/ui/input";
 
 export const QuickResponsesManager = () => {
     return (
-        <div className="space-y-6 min-w-0">
+        <div className="space-y-6 min-w-0 p-8">
             <div>
-                <h2 className="text-3xl font-bold tracking-tight">
+                <h2 className="text-2xl font-semibold tracking-tight mb-1">
                     Respostas Rápidas
                 </h2>
                 <p className="text-muted-foreground">

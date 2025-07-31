@@ -1,13 +1,16 @@
-import { Settings, Columns } from "lucide-react";
+import { Settings, Smartphone } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PipelineColumnsManager } from "./PipelineColumnsManager";
+import { WhatsAppConnection } from "@/components/whatsapp/WhatsAppConnection";
+import { useState } from "react";
 
 export const SettingsView = () => {
+    const [isWhatsAppConnected, setIsWhatsAppConnected] = useState(false);
+
     return (
-        <div className="space-y-6 min-w-0 p-6">
-            <div className="space-y-2">
-                <h1 className="text-3xl font-bold tracking-tight">
+        <div className="space-y-6 min-w-0 p-8">
+            <div className="space-y-1">
+                <h1 className="text-2xl font-semibold tracking-tight">
                     Configurações
                 </h1>
                 <p className="text-muted-foreground">
@@ -15,14 +18,14 @@ export const SettingsView = () => {
                 </p>
             </div>
 
-            <Tabs defaultValue="pipeline" className="space-y-4">
+            <Tabs defaultValue="whatsapp" className="space-y-4">
                 <TabsList>
                     <TabsTrigger
-                        value="pipeline"
+                        value="whatsapp"
                         className="flex items-center space-x-2"
                     >
-                        <Columns className="w-4 h-4" />
-                        <span>Pipeline</span>
+                        <Smartphone className="w-4 h-4" />
+                        <span>Configurar WhatsApp</span>
                     </TabsTrigger>
                     <TabsTrigger
                         value="general"
@@ -33,18 +36,25 @@ export const SettingsView = () => {
                     </TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="pipeline" className="space-y-4">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="flex items-center space-x-2">
-                                <Columns className="w-5 h-5" />
-                                <span>Gerenciar Colunas do Pipeline</span>
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <PipelineColumnsManager />
-                        </CardContent>
-                    </Card>
+                <TabsContent value="whatsapp" className="space-y-4">
+                    <div className="space-y-4">
+                        <WhatsAppConnection
+                            onConnectionChange={setIsWhatsAppConnected}
+                        />
+
+                        {isWhatsAppConnected && (
+                            <div className="mt-6 bg-success/10 border border-success/20 rounded-lg p-4">
+                                <h4 className="font-medium text-success mb-2">
+                                    WhatsApp Conectado com Sucesso!
+                                </h4>
+                                <p className="text-sm text-success/80">
+                                    Sua instância está configurada e
+                                    funcionando. Você pode agora usar o chat
+                                    para conversar com seus clientes.
+                                </p>
+                            </div>
+                        )}
+                    </div>
                 </TabsContent>
 
                 <TabsContent value="general" className="space-y-4">

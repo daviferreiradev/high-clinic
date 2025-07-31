@@ -4,10 +4,10 @@ import { KanbanBoard } from "./KanbanBoard";
 
 export const DashboardView = () => {
     return (
-        <div className="space-y-6 min-w-0">
+        <div className="space-y-6 min-w-0 p-8">
             <div className="flex items-center justify-between flex-wrap gap-4">
                 <div className="min-w-0">
-                    <h2 className="text-3xl font-bold tracking-tight">
+                    <h2 className="text-2xl font-semibold tracking-tight mb-1">
                         Pipeline de Vendas
                     </h2>
                     <p className="text-muted-foreground">

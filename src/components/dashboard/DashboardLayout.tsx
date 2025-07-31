@@ -2,10 +2,8 @@ import { useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
 import {
-    Smartphone,
     Settings,
     LogOut,
-    Search,
     Menu,
     ChevronLeft,
     HelpCircle,
@@ -16,7 +14,6 @@ import {
     Users,
     Zap,
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { WhatsAppOnboarding } from "./WhatsAppOnboarding";
 import { DashboardView } from "./DashboardView";
@@ -27,7 +24,6 @@ import { AnalyticsView } from "./AnalyticsView";
 import { SettingsView } from "./SettingsView";
 import { HelpCenter } from "./HelpCenter";
 import { ChatView } from "./ChatView";
-import { Link } from "react-router-dom";
 
 export const DashboardLayout = () => {
     const { user, signOut } = useAuth();
@@ -326,34 +322,8 @@ export const DashboardLayout = () => {
 
             {/* Main Content Area */}
             <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-                {/* Top Header */}
-                <header className="bg-card border-b border-border shadow-sm flex-shrink-0">
-                    <div className="px-6 py-4">
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center space-x-4 min-w-0">
-                                <div className="relative">
-                                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                                    <Input
-                                        placeholder="Buscar leads, conversas..."
-                                        className="pl-10 w-80 max-w-xs"
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="flex items-center space-x-4 flex-shrink-0">
-                                <Link to="/whatsapp-settings">
-                                    <Button variant="outline" size="sm">
-                                        <Smartphone className="w-4 h-4 mr-2" />
-                                        Configurar WhatsApp
-                                    </Button>
-                                </Link>
-                            </div>
-                        </div>
-                    </div>
-                </header>
-
                 {/* Main Content */}
-                <main className="flex-1 p-6 overflow-auto">
+                <main className="flex-1 overflow-auto">
                     {renderActiveTab()}
                 </main>
             </div>

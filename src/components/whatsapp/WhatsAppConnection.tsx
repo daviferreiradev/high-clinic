@@ -473,7 +473,7 @@ export const WhatsAppConnection = ({
                         <div className="p-8 bg-muted/30 rounded-lg">
                             <WifiOff className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
                             <p className="text-muted-foreground mb-4">
-                                Seu WhatsApp não está conectado. Clique no botão
+                                Seu WhatsApp não está conectado. <br />Clique no botão
                                 abaixo para iniciar a conexão.
                             </p>
                             <Button
