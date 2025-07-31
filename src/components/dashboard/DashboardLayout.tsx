@@ -13,6 +13,7 @@ import {
     BarChart3,
     Users,
     Zap,
+    Sparkles,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { WhatsAppOnboarding } from "./WhatsAppOnboarding";
@@ -24,6 +25,7 @@ import { AnalyticsView } from "./AnalyticsView";
 import { SettingsView } from "./SettingsView";
 import { HelpCenter } from "./HelpCenter";
 import { ChatView } from "./ChatView";
+import { AIView } from "./AIView";
 import { Contact } from "@/types/dashboard";
 
 export const DashboardLayout = () => {
@@ -32,6 +34,7 @@ export const DashboardLayout = () => {
         | "pipeline"
         | "chat"
         | "analytics"
+        | "ai"
         | "settings"
         | "help"
         | "contacts"
@@ -87,6 +90,8 @@ export const DashboardLayout = () => {
                 return <QuickResponsesManager />;
             case "analytics":
                 return <AnalyticsView />;
+            case "ai":
+                return <AIView />;
             case "settings":
                 return <SettingsView />;
             case "help":
@@ -254,6 +259,25 @@ export const DashboardLayout = () => {
                             <BarChart3 className="w-4 h-4 flex-shrink-0" />
                             {!sidebarCollapsed && (
                                 <span className="ml-2">Relatórios</span>
+                            )}
+                        </Button>
+                        <Button
+                            variant={activeTab === "ai" ? "default" : "ghost"}
+                            onClick={() => handleTabChange("ai")}
+                            className={`w-full ${
+                                sidebarCollapsed
+                                    ? "justify-center px-0"
+                                    : "justify-start"
+                            } ${
+                                activeTab === "ai"
+                                    ? ""
+                                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                            }`}
+                            title={sidebarCollapsed ? "IA & Chatbot" : ""}
+                        >
+                            <Sparkles className="w-4 h-4 flex-shrink-0" />
+                            {!sidebarCollapsed && (
+                                <span className="ml-2">IA & Chatbot</span>
                             )}
                         </Button>
                         <Button

@@ -518,65 +518,80 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
     );
 
     return (
-        <div className="flex h-full bg-background">
-            {/* Coluna da esquerda - Lista de contatos */}
-            <div className="w-80 border-r border-border flex flex-col">
-                <div className="p-4 border-b border-border">
-                    <h2 className="text-lg font-semibold mb-3">Conversas</h2>
-                    <div className="relative">
-                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
-                        <Input
-                            placeholder="Buscar contatos..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="pl-10"
-                        />
-                    </div>
-                </div>
-                <ContactsList
-                    contacts={filteredContacts}
-                    selectedContact={selectedContact}
-                    onSelectContact={setSelectedContact}
-                    loading={loading}
-                />
+        <div className="p-8 space-y-6">
+            {/* Header */}
+            <div className="space-y-1">
+                <h1 className="text-2xl font-semibold text-foreground">
+                    Chat & Conversas
+                </h1>
+                <p className="text-muted-foreground">
+                    Gerencie suas conversas com pacientes e acompanhe negócios
+                </p>
             </div>
 
-            {/* Coluna central - Chat */}
-            <div className="flex-1 flex flex-col">
-                {selectedContact ? (
-                    <ChatMessages
-                        contact={selectedContact}
-                        messages={messages}
-                        onSendMessage={sendMessage}
-                    />
-                ) : (
-                    <div className="flex-1 flex items-center justify-center text-muted-foreground">
-                        <div className="text-center">
-                            <MessageSquare className="w-16 h-16 mx-auto mb-4 opacity-50" />
-                            <p className="text-lg">
-                                Selecione uma conversa para começar
-                            </p>
+            {/* Chat Container */}
+            <div className="flex h-[calc(100vh-12rem)] bg-background rounded-lg border border-border overflow-hidden">
+                {/* Coluna da esquerda - Lista de contatos */}
+                <div className="w-80 border-r border-border flex flex-col">
+                    <div className="p-4 border-b border-border">
+                        <h2 className="text-lg font-semibold mb-3">
+                            Conversas
+                        </h2>
+                        <div className="relative">
+                            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                            <Input
+                                placeholder="Buscar contatos..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="pl-10"
+                            />
                         </div>
                     </div>
-                )}
-            </div>
-
-            {/* Coluna da direita - Informações e negócios */}
-            <div className="w-96 border-l border-border">
-                {selectedContact ? (
-                    <DealsPanel
-                        contact={selectedContact}
-                        deals={deals}
-                        onCreateDeal={createDeal}
-                        onUpdateDeal={updateDeal}
-                        onDeleteDeal={deleteDeal}
+                    <ContactsList
+                        contacts={filteredContacts}
+                        selectedContact={selectedContact}
+                        onSelectContact={setSelectedContact}
+                        loading={loading}
                     />
-                ) : (
-                    <div className="p-4 text-center text-muted-foreground">
-                        <User className="w-16 h-16 mx-auto mb-4 opacity-50" />
-                        <p>Selecione um contato para ver as informações</p>
-                    </div>
-                )}
+                </div>
+
+                {/* Coluna central - Chat */}
+                <div className="flex-1 flex flex-col">
+                    {selectedContact ? (
+                        <ChatMessages
+                            contact={selectedContact}
+                            messages={messages}
+                            onSendMessage={sendMessage}
+                        />
+                    ) : (
+                        <div className="flex-1 flex items-center justify-center text-muted-foreground">
+                            <div className="text-center">
+                                <MessageSquare className="w-16 h-16 mx-auto mb-4 opacity-50" />
+                                <p className="text-lg">
+                                    Selecione uma conversa para começar
+                                </p>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                {/* Coluna da direita - Informações e negócios */}
+                <div className="w-96 border-l border-border">
+                    {selectedContact ? (
+                        <DealsPanel
+                            contact={selectedContact}
+                            deals={deals}
+                            onCreateDeal={createDeal}
+                            onUpdateDeal={updateDeal}
+                            onDeleteDeal={deleteDeal}
+                        />
+                    ) : (
+                        <div className="p-4 text-center text-muted-foreground">
+                            <User className="w-16 h-16 mx-auto mb-4 opacity-50" />
+                            <p>Selecione um contato para ver as informações</p>
+                        </div>
+                    )}
+                </div>
             </div>
         </div>
     );
