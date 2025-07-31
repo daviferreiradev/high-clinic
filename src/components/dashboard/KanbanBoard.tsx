@@ -5,7 +5,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { MessageSquare, MoreHorizontal, Mail } from "lucide-react";
+import { MessageSquare, MoreHorizontal } from "lucide-react";
+import { FaWhatsapp } from "react-icons/fa";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -25,10 +26,9 @@ import {
     useSensor,
     useSensors,
     useDroppable,
-    DragOverEvent,
     closestCenter,
 } from "@dnd-kit/core";
-import { Contact, Deal, PipelineColumn, Tag } from "@/types/dashboard";
+import { Contact, Deal, PipelineColumn } from "@/types/dashboard";
 import {
     SortableContext,
     verticalListSortingStrategy,
@@ -124,10 +124,32 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                     console.log("All contacts for user:", user?.id);
                 }
 
+                // Fetch all deals for this user to calculate totals
+                const { data: allDeals, error: dealsError } = await supabase
+                    .from("deals")
+                    .select("id, contact_id, value, status")
+                    .eq("user_id", user?.id)
+                    .in("status", ["open", "won"]); // Only count open and won deals
+
+                if (dealsError) {
+                    console.error("Error fetching deals:", dealsError);
+                }
+
+                // Calculate total deals value per contact
+                const contactDealsTotal: { [contactId: string]: number } = {};
+                if (allDeals) {
+                    allDeals.forEach((deal) => {
+                        if (!contactDealsTotal[deal.contact_id]) {
+                            contactDealsTotal[deal.contact_id] = 0;
+                        }
+                        contactDealsTotal[deal.contact_id] += deal.value || 0;
+                    });
+                }
+
                 if (!contactsError && allContacts) {
                     console.log("Found total contacts:", allContacts.length);
 
-                    // Create contact cards and distribute them based on saved positions
+                    // Create contact cards with deals total and distribute them based on saved positions
                     allContacts.forEach((contact) => {
                         const savedColumnId =
                             loadedContactPositions[contact.id];
@@ -139,12 +161,18 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                         const actualColumnIndex =
                             targetColumnIndex !== -1 ? targetColumnIndex : 0; // Fallback to first column
 
+                        // Add total deals value to contact
+                        const contactWithTotal = {
+                            ...contact,
+                            totalDealsValue: contactDealsTotal[contact.id] || 0,
+                        };
+
                         const contactCard = {
                             id: `contact-${contact.id}`, // Prefix to distinguish from real deals
                             title: contact.name || "Contato sem nome",
-                            value: 0,
+                            value: contactDealsTotal[contact.id] || 0, // Set the deal total as the card value
                             status: "open" as const,
-                            contact: contact,
+                            contact: contactWithTotal,
                             created_at: contact.created_at,
                             expected_close_date: null,
                             notes: "",
@@ -160,7 +188,17 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                         );
                     });
 
-                    console.log("Distributed contact cards across columns");
+                    // Calculate total value per column
+                    columnsWithDeals.forEach((column) => {
+                        column.totalValue = column.deals.reduce(
+                            (total, deal) => total + (deal.value || 0),
+                            0
+                        );
+                    });
+
+                    console.log(
+                        "Distributed contact cards across columns with financial data"
+                    );
                 }
             }
 
@@ -371,13 +409,18 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
 
                 // Update local state - just move the contact card to the new column
                 setColumns((prevColumns) => {
-                    return prevColumns.map((column) => {
+                    const updatedColumns = prevColumns.map((column) => {
                         if (column.id === currentColumn.id) {
                             // Remove contact card from current column
+                            const newDeals = column.deals.filter(
+                                (deal) => deal.id !== dealId
+                            );
                             return {
                                 ...column,
-                                deals: column.deals.filter(
-                                    (deal) => deal.id !== dealId
+                                deals: newDeals,
+                                totalValue: newDeals.reduce(
+                                    (total, deal) => total + (deal.value || 0),
+                                    0
                                 ),
                             };
                         } else if (column.id === newColumnId) {
@@ -386,13 +429,22 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                                 ...contactCard,
                                 pipeline_column_id: newColumnId,
                             };
+                            const newDeals = [
+                                ...column.deals,
+                                updatedContactCard,
+                            ];
                             return {
                                 ...column,
-                                deals: [...column.deals, updatedContactCard],
+                                deals: newDeals,
+                                totalValue: newDeals.reduce(
+                                    (total, deal) => total + (deal.value || 0),
+                                    0
+                                ),
                             };
                         }
                         return column;
                     });
+                    return updatedColumns;
                 });
 
                 toast({
@@ -406,7 +458,6 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
             console.log(
                 "Trying to move a non-contact card, this should not happen"
             );
-            return;
         }
     };
 
@@ -488,6 +539,18 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                                                 deal.contact.whatsapp_number
                                             )}
                                         </p>
+                                        {/* Show total deals value for contact */}
+                                        {deal.contact.totalDealsValue !==
+                                            undefined &&
+                                            deal.contact.totalDealsValue >
+                                                0 && (
+                                                <p className="text-xs font-semibold text-green-600 mt-1">
+                                                    {formatCurrency(
+                                                        deal.contact
+                                                            .totalDealsValue
+                                                    )}
+                                                </p>
+                                            )}
                                     </div>
                                 </div>
                                 <div className="flex items-center space-x-1">
@@ -536,9 +599,9 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                                             e.stopPropagation();
                                             onOpenChat?.(deal.contact);
                                         }}
-                                        className="h-6 px-2 flex items-center space-x-1"
+                                        className="h-6 px-2 flex items-center"
                                     >
-                                        <MessageSquare className="w-3 h-3" />
+                                        <FaWhatsapp className="w-3 h-3" />
                                         <span className="text-xs">Chat</span>
                                     </Button>
                                 </div>
@@ -594,29 +657,41 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                 <div className="flex flex-col h-full space-y-4">
                     {/* Column Header */}
                     <div
-                        className="flex items-center justify-between cursor-grab active:cursor-grabbing"
+                        className="cursor-grab active:cursor-grabbing"
                         {...attributes}
                         {...listeners}
                     >
-                        <div className="flex items-center space-x-2">
-                            <div
-                                className="w-3 h-3 rounded-full"
-                                style={{
-                                    backgroundColor: column.color,
-                                }}
-                            />
-                            <h3 className="font-semibold text-lg">
-                                {column.name}
-                            </h3>
-                            <Badge variant="secondary" className="text-xs">
-                                {column.deals.length}
-                            </Badge>
+                        <div className="flex items-center justify-between mb-1">
+                            <div className="flex items-center space-x-2">
+                                <div
+                                    className="w-3 h-3 rounded-full"
+                                    style={{
+                                        backgroundColor: column.color,
+                                    }}
+                                />
+                                <h3 className="font-semibold text-lg">
+                                    {column.name}
+                                </h3>
+                                <Badge variant="secondary" className="text-xs">
+                                    {column.deals.length}
+                                </Badge>
+                            </div>
+                            <div onClick={(e) => e.stopPropagation()}>
+                                <ColumnMenuActions
+                                    column={column}
+                                    onColumnUpdated={fetchPipelineData}
+                                />
+                            </div>
                         </div>
-                        <div onClick={(e) => e.stopPropagation()}>
-                            <ColumnMenuActions
-                                column={column}
-                                onColumnUpdated={fetchPipelineData}
-                            />
+                        {/* Show column total value below the title */}
+                        <div
+                            className={`text-sm font-medium ml-5 ${
+                                column.totalValue && column.totalValue > 0
+                                    ? "text-green-600"
+                                    : "text-gray-400"
+                            }`}
+                        >
+                            {formatCurrency(column.totalValue || 0)}
                         </div>
                     </div>
 

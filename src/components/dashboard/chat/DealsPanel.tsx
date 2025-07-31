@@ -585,6 +585,7 @@ export const DealsPanel = ({
                                                                             deal
                                                                         )
                                                                     }
+                                                                    className="cursor-pointer"
                                                                 >
                                                                     <Edit2 className="w-4 h-4 mr-2" />
                                                                     Editar
@@ -595,7 +596,7 @@ export const DealsPanel = ({
                                                                             deal.id
                                                                         )
                                                                     }
-                                                                    className="text-red-600"
+                                                                    className="text-red-600 cursor-pointer"
                                                                 >
                                                                     <Trash2 className="w-4 h-4 mr-2" />
                                                                     Excluir
@@ -674,6 +675,7 @@ export const DealsPanel = ({
                                                                                 deal
                                                                             )
                                                                         }
+                                                                        className="cursor-pointer"
                                                                     >
                                                                         <Edit2 className="w-4 h-4 mr-2" />
                                                                         Editar
@@ -684,7 +686,7 @@ export const DealsPanel = ({
                                                                                 deal.id
                                                                             )
                                                                         }
-                                                                        className="text-red-600"
+                                                                        className="text-red-600 cursor-pointer"
                                                                     >
                                                                         <Trash2 className="w-4 h-4 mr-2" />
                                                                         Excluir
@@ -765,6 +767,7 @@ export const DealsPanel = ({
                                                                                 deal
                                                                             )
                                                                         }
+                                                                        className="cursor-pointer"
                                                                     >
                                                                         <Edit2 className="w-4 h-4 mr-2" />
                                                                         Editar
@@ -775,7 +778,7 @@ export const DealsPanel = ({
                                                                                 deal.id
                                                                             )
                                                                         }
-                                                                        className="text-red-600"
+                                                                        className="text-red-600 cursor-pointer"
                                                                     >
                                                                         <Trash2 className="w-4 h-4 mr-2" />
                                                                         Excluir

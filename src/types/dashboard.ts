@@ -31,6 +31,7 @@ export interface Contact {
   notes: string | null;
   created_at: string;
   contact_tags?: ContactTag[];
+  totalDealsValue?: number; // Soma total dos deals deste contato
 }
 
 export interface Deal {
@@ -54,4 +55,5 @@ export interface PipelineColumn {
   color: string;
   position: number;
   deals: Deal[];
+  totalValue?: number; // Soma total dos valores de todos os deals desta coluna
 }
