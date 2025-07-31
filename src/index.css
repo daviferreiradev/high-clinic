@@ -14,10 +14,13 @@ Todas as cores DEVEM ser HSL.
     --foreground: 0 0% 20%;
 
     /* Cores primárias - dourado metálico sofisticado */
-    --primary: 43 74% 49%;
+    --primary: 32 33% 52%;
+    /* #B08D57 */
     --primary-foreground: 0 0% 100%;
-    --primary-dark: 43 74% 39%;
-    --primary-light: 43 74% 59%;
+    --primary-dark: 32 33% 42%;
+    /* Versão mais escura */
+    --primary-light: 32 33% 62%;
+    /* Versão mais clara */
 
     /* Cores secundárias - tons neutros premium */
     --secondary: 0 0% 96%;
@@ -48,7 +51,8 @@ Todas as cores DEVEM ser HSL.
     --muted-foreground: 0 0% 45%;
     --border: 0 0% 90%;
     --input: 0 0% 96%;
-    --ring: 43 74% 49%;
+    --ring: 32 33% 52%;
+    /* #B08D57 */
 
     /* Gradientes elegantes dourados */
     --gradient-primary: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-dark)));
@@ -75,24 +79,32 @@ Todas as cores DEVEM ser HSL.
     --radius-2xl: 1.5rem;
 
     /* Sidebar - tema elegante */
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 0 0% 25%;
-    --sidebar-primary: 43 74% 49%;
+    --sidebar-background: 215 15% 17%;
+    /* #2A2A2C */
+    --sidebar-foreground: 0 0% 100%;
+    /* Texto branco */
+    --sidebar-primary: 32 33% 52%;
+    /* #B08D57 */
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 0 0% 95%;
-    --sidebar-accent-foreground: 0 0% 25%;
-    --sidebar-border: 0 0% 92%;
-    --sidebar-ring: 43 74% 49%;
+    --sidebar-accent: 215 15% 22%;
+    /* Levemente mais claro que o background */
+    --sidebar-accent-foreground: 0 0% 100%;
+    /* Texto branco */
+    --sidebar-border: 215 15% 25%;
+    /* Borda mais clara */
+    --sidebar-ring: 32 33% 52%;
+    /* #B08D57 */
   }
 
   .dark {
     --background: 0 0% 9%;
     --foreground: 0 0% 95%;
 
-    --primary: 43 74% 55%;
+    --primary: 32 33% 52%;
+    /* #B08D57 */
     --primary-foreground: 0 0% 9%;
-    --primary-dark: 43 74% 45%;
-    --primary-light: 43 74% 65%;
+    --primary-dark: 32 33% 42%;
+    --primary-light: 32 33% 62%;
 
     --secondary: 0 0% 14%;
     --secondary-foreground: 0 0% 95%;
@@ -119,11 +131,12 @@ Todas as cores DEVEM ser HSL.
     --muted-foreground: 0 0% 65%;
     --border: 0 0% 20%;
     --input: 0 0% 16%;
-    --ring: 43 74% 55%;
+    --ring: 32 33% 52%;
+    /* #B08D57 */
 
     --gradient-primary: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-dark)));
     --gradient-secondary: linear-gradient(135deg, hsl(var(--secondary)), hsl(var(--accent)));
-    --gradient-hero: linear-gradient(135deg, hsl(var(--primary)), hsl(43 50% 45%));
+    --gradient-hero: linear-gradient(135deg, hsl(var(--primary)), hsl(32 33% 42%));
     --gradient-card: linear-gradient(145deg, hsl(var(--card)), hsl(var(--muted)));
     --gradient-background: linear-gradient(180deg, hsl(var(--background)), hsl(0 0% 12%));
 
@@ -132,14 +145,21 @@ Todas as cores DEVEM ser HSL.
     --shadow-floating: 0 8px 16px -4px hsl(0 0% 0% / 0.4), 0 4px 8px -2px hsl(0 0% 0% / 0.2);
     --shadow-glow: 0 0 20px hsl(var(--primary) / 0.25);
 
-    --sidebar-background: 0 0% 11%;
-    --sidebar-foreground: 0 0% 90%;
-    --sidebar-primary: 43 74% 55%;
+    --sidebar-background: 215 15% 17%;
+    /* #2A2A2C */
+    --sidebar-foreground: 0 0% 100%;
+    /* Texto branco */
+    --sidebar-primary: 32 33% 52%;
+    /* #B08D57 */
     --sidebar-primary-foreground: 0 0% 9%;
-    --sidebar-accent: 0 0% 15%;
-    --sidebar-accent-foreground: 0 0% 90%;
-    --sidebar-border: 0 0% 18%;
-    --sidebar-ring: 43 74% 55%;
+    --sidebar-accent: 215 15% 22%;
+    /* Levemente mais claro que o background */
+    --sidebar-accent-foreground: 0 0% 100%;
+    /* Texto branco */
+    --sidebar-border: 215 15% 25%;
+    /* Borda mais clara */
+    --sidebar-ring: 32 33% 52%;
+    /* #B08D57 */
   }
 }
 

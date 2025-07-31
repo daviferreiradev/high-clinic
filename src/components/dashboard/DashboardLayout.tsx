@@ -102,16 +102,14 @@ export const DashboardLayout = () => {
             <aside
                 className={`${
                     sidebarCollapsed ? "w-16" : "w-64"
-                } bg-sidebar-background border-r border-sidebar-border transition-all duration-300 flex-shrink-0`}
+                } bg-sidebar border-r border-sidebar-border transition-all duration-300 flex-shrink-0`}
             >
                 <div className="flex flex-col h-full">
                     {/* Logo and Toggle */}
                     <div className="p-4 border-b border-sidebar-border flex items-center justify-between">
                         {!sidebarCollapsed && (
                             <h1 className="text-xl font-bold">
-                                <span className="gradient-text">
-                                    HighClinic
-                                </span>
+                                <span className="text-white">HighClinic</span>
                             </h1>
                         )}
                         <Button
@@ -120,7 +118,7 @@ export const DashboardLayout = () => {
                             onClick={() =>
                                 setSidebarCollapsed(!sidebarCollapsed)
                             }
-                            className="h-8 w-8"
+                            className="h-8 w-8 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                         >
                             {sidebarCollapsed ? (
                                 <Menu className="w-4 h-4" />
@@ -141,6 +139,10 @@ export const DashboardLayout = () => {
                                 sidebarCollapsed
                                     ? "justify-center px-0"
                                     : "justify-start"
+                            } ${
+                                activeTab === "pipeline"
+                                    ? ""
+                                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                             }`}
                             title={sidebarCollapsed ? "Dashboard" : ""}
                         >
@@ -156,6 +158,10 @@ export const DashboardLayout = () => {
                                 sidebarCollapsed
                                     ? "justify-center px-0"
                                     : "justify-start"
+                            } ${
+                                activeTab === "chat"
+                                    ? ""
+                                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                             }`}
                             title={sidebarCollapsed ? "Chat" : ""}
                         >
@@ -173,6 +179,10 @@ export const DashboardLayout = () => {
                                 sidebarCollapsed
                                     ? "justify-center px-0"
                                     : "justify-start"
+                            } ${
+                                activeTab === "contacts"
+                                    ? ""
+                                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                             }`}
                             title={sidebarCollapsed ? "Contatos" : ""}
                         >
@@ -188,6 +198,10 @@ export const DashboardLayout = () => {
                                 sidebarCollapsed
                                     ? "justify-center px-0"
                                     : "justify-start"
+                            } ${
+                                activeTab === "tags"
+                                    ? ""
+                                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                             }`}
                             title={sidebarCollapsed ? "Tags" : ""}
                         >
@@ -207,6 +221,10 @@ export const DashboardLayout = () => {
                                 sidebarCollapsed
                                     ? "justify-center px-0"
                                     : "justify-start"
+                            } ${
+                                activeTab === "quick-responses"
+                                    ? ""
+                                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                             }`}
                             title={sidebarCollapsed ? "Respostas Rápidas" : ""}
                         >
@@ -224,6 +242,10 @@ export const DashboardLayout = () => {
                                 sidebarCollapsed
                                     ? "justify-center px-0"
                                     : "justify-start"
+                            } ${
+                                activeTab === "analytics"
+                                    ? ""
+                                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                             }`}
                             title={sidebarCollapsed ? "Relatórios" : ""}
                         >
@@ -241,6 +263,10 @@ export const DashboardLayout = () => {
                                 sidebarCollapsed
                                     ? "justify-center px-0"
                                     : "justify-start"
+                            } ${
+                                activeTab === "settings"
+                                    ? ""
+                                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                             }`}
                             title={sidebarCollapsed ? "Configurações" : ""}
                         >
@@ -256,6 +282,10 @@ export const DashboardLayout = () => {
                                 sidebarCollapsed
                                     ? "justify-center px-0"
                                     : "justify-start"
+                            } ${
+                                activeTab === "help"
+                                    ? ""
+                                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                             }`}
                             title={sidebarCollapsed ? "Ajuda" : ""}
                         >
@@ -277,7 +307,7 @@ export const DashboardLayout = () => {
                                                 user?.user_metadata?.avatar_url
                                             }
                                         />
-                                        <AvatarFallback className="bg-secondary text-secondary-foreground">
+                                        <AvatarFallback className="bg-sidebar-accent text-sidebar-accent-foreground">
                                             {getUserInitials(
                                                 user?.user_metadata
                                                     ?.full_name ||
@@ -287,21 +317,21 @@ export const DashboardLayout = () => {
                                         </AvatarFallback>
                                     </Avatar>
                                     <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-medium truncate">
+                                        <p className="text-sm font-medium truncate text-sidebar-foreground">
                                             {user?.user_metadata?.full_name ||
                                                 "Usuário"}
                                         </p>
-                                        <p className="text-xs text-muted-foreground truncate">
+                                        <p className="text-xs text-sidebar-foreground/70 truncate">
                                             {user?.user_metadata?.clinic_name ||
                                                 "Clínica"}
                                         </p>
                                     </div>
                                 </div>
                                 <Button
-                                    variant="outline"
+                                    variant="ghost"
                                     size="sm"
                                     onClick={signOut}
-                                    className="w-full"
+                                    className="w-full text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                                 >
                                     <LogOut className="w-4 h-4 mr-2" />
                                     Sair
@@ -313,7 +343,7 @@ export const DashboardLayout = () => {
                                     <AvatarImage
                                         src={user?.user_metadata?.avatar_url}
                                     />
-                                    <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
+                                    <AvatarFallback className="bg-sidebar-accent text-sidebar-accent-foreground text-xs">
                                         {getUserInitials(
                                             user?.user_metadata?.full_name ||
                                                 user?.email ||
@@ -322,10 +352,10 @@ export const DashboardLayout = () => {
                                     </AvatarFallback>
                                 </Avatar>
                                 <Button
-                                    variant="outline"
+                                    variant="ghost"
                                     size="icon"
                                     onClick={signOut}
-                                    className="w-8 h-8"
+                                    className="w-8 h-8 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                                     title="Sair"
                                 >
                                     <LogOut className="w-4 h-4" />
