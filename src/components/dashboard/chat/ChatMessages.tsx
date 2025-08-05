@@ -14,6 +14,9 @@ import {
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
+import { FileUploadModal } from "./FileUploadModal";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 interface Contact {
     id: string;
@@ -47,8 +50,10 @@ export const ChatMessages = ({
     messages,
     onSendMessage,
 }: ChatMessagesProps) => {
+    const { user } = useAuth();
     const [newMessage, setNewMessage] = useState("");
     const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+    const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -108,22 +113,122 @@ export const ChatMessages = ({
         fileInputRef.current?.click();
     };
 
+    const convertFileToBase64 = (file: File): Promise<string> => {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = () => {
+                if (typeof reader.result === "string") {
+                    // Remove o prefixo "data:mime/type;base64," para obter apenas o base64
+                    const base64 = reader.result.split(",")[1];
+                    resolve(base64);
+                } else {
+                    reject(new Error("Failed to convert file to base64"));
+                }
+            };
+            reader.onerror = () => reject(new Error("Error reading file"));
+        });
+    };
+
+    const getMediaType = (mimeType: string): "image" | "video" | "document" => {
+        if (mimeType.startsWith("image/")) return "image";
+        if (mimeType.startsWith("video/")) return "video";
+        return "document";
+    };
+
+    const sendFileMessage = async (file: File, caption: string) => {
+        if (!user || !contact) {
+            throw new Error("Usuário ou contato não encontrado");
+        }
+
+        try {
+            // Converter arquivo para base64
+            const base64Data = await convertFileToBase64(file);
+
+            // Preparar dados para a Evolution API v2
+            const mediaData = {
+                user_id: user.id,
+                contact_id: contact.id,
+                number: contact.whatsapp_number,
+                mediatype: getMediaType(file.type),
+                mimetype: file.type,
+                caption: caption || "",
+                media: base64Data,
+                fileName: file.name,
+                message_type: "media",
+            };
+
+            // Enviar via função do Supabase que chama a Evolution API
+            const { error: sendError } = await supabase.functions.invoke(
+                "evolution-send",
+                {
+                    body: mediaData,
+                }
+            );
+
+            if (sendError) {
+                console.error("Error sending media message:", sendError);
+                throw new Error(sendError.message || "Erro ao enviar arquivo");
+            }
+
+            // Limpar arquivo selecionado
+            setSelectedFile(null);
+            if (fileInputRef.current) {
+                fileInputRef.current.value = "";
+            }
+        } catch (error) {
+            console.error("Error in sendFileMessage:", error);
+            throw error;
+        }
+    };
+
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = e.target.files;
         if (!files || files.length === 0) return;
 
-        // For now, just show a toast that file upload is coming soon
-        // In a real implementation, you would upload the file and send it
-        toast({
-            title: "Upload de arquivo",
-            description:
-                "Funcionalidade em desenvolvimento. Em breve você poderá enviar arquivos!",
-        });
+        const file = files[0];
 
-        // Reset the file input
-        if (fileInputRef.current) {
-            fileInputRef.current.value = "";
+        // Validar tamanho do arquivo (máximo 16MB)
+        const maxSize = 16 * 1024 * 1024; // 16MB
+        if (file.size > maxSize) {
+            toast({
+                title: "Arquivo muito grande",
+                description: "O arquivo deve ter no máximo 16MB.",
+                variant: "destructive",
+            });
+            return;
         }
+
+        // Validar tipo de arquivo
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/gif",
+            "image/webp",
+            "video/mp4",
+            "video/avi",
+            "video/mov",
+            "video/wmv",
+            "application/pdf",
+            "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "text/plain",
+            "application/zip",
+            "application/x-rar-compressed",
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+            toast({
+                title: "Tipo de arquivo não suportado",
+                description:
+                    "Envie apenas imagens, vídeos, documentos PDF, Word ou arquivos de texto.",
+                variant: "destructive",
+            });
+            return;
+        }
+
+        // Definir arquivo selecionado para abrir o modal
+        setSelectedFile(file);
     };
 
     // Close emoji picker when clicking outside
@@ -353,6 +458,15 @@ export const ChatMessages = ({
                     </div>
                 </div>
             </div>
+
+            {/* File Upload Modal */}
+            {selectedFile && (
+                <FileUploadModal
+                    file={selectedFile}
+                    onClose={() => setSelectedFile(null)}
+                    onSend={sendFileMessage}
+                />
+            )}
         </>
     );
 };

@@ -35,10 +35,42 @@ serve(async (req) => {
       const body = await req.json()
       console.log('Send message request:', body)
 
-      const { user_id, contact_id, message, message_type = 'text', media_url } = body
+      const {
+        user_id,
+        contact_id,
+        message,
+        message_type = 'text',
+        media_url,
+        // Novos campos para Evolution API v2
+        number,
+        mediatype,
+        mimetype,
+        caption,
+        media,
+        fileName
+      } = body
 
-      if (!user_id || !contact_id || !message) {
-        return new Response('Missing required fields', { status: 400 })
+      if (!user_id || !contact_id) {
+        return new Response('Missing required fields: user_id and contact_id', {
+          status: 400,
+          headers: corsHeaders
+        })
+      }
+
+      // Para mensagens de texto, message é obrigatório
+      if (message_type === 'text' && !message) {
+        return new Response('Missing required field: message', {
+          status: 400,
+          headers: corsHeaders
+        })
+      }
+
+      // Para mensagens de mídia, media ou media_url é obrigatório
+      if (message_type === 'media' && !media && !media_url) {
+        return new Response('Missing required field: media or media_url', {
+          status: 400,
+          headers: corsHeaders
+        })
       }
 
       const config = getEvolutionConfig()
@@ -52,7 +84,10 @@ serve(async (req) => {
 
       if (settingsError || !settings) {
         console.error('WhatsApp not connected:', settingsError)
-        return new Response('WhatsApp not connected', { status: 400 })
+        return new Response('WhatsApp not connected', {
+          status: 400,
+          headers: corsHeaders
+        })
       }
 
       const { data: contact, error: contactError } = await supabase
@@ -64,31 +99,48 @@ serve(async (req) => {
 
       if (contactError || !contact) {
         console.error('Contact not found:', contactError)
-        return new Response('Contact not found', { status: 404 })
+        return new Response('Contact not found', {
+          status: 404,
+          headers: corsHeaders
+        })
       }
 
       let endpoint = ''
-      const payload: any = {
-        number: `${contact.whatsapp_number}@s.whatsapp.net`,
-        options: {
-          delay: 1200,
-          presence: 'composing',
-          linkPreview: false
-        }
-      }
+      const payload: Record<string, any> = {}
 
       if (message_type === 'text') {
         endpoint = `${config.api_url}/message/sendText/${settings.evolution_instance_name}`;
+        payload.number = `${contact.whatsapp_number}@s.whatsapp.net`;
         payload.text = message;
-      } else if (message_type === 'media' && media_url) {
-        endpoint = `${config.api_url}/message/sendMedia/${settings.evolution_instance_name}`;
-        payload.mediaMessage = {
-          mediatype: 'image', // Pode ser 'image', 'video', 'audio', 'document'
-          media: media_url,
-          caption: message
+        payload.options = {
+          delay: 1200,
+          presence: 'composing',
+          linkPreview: false
         };
+      } else if (message_type === 'media') {
+        // Usar o novo endpoint da Evolution API v2 para sendMedia
+        endpoint = `${config.api_url}/message/sendMedia/${settings.evolution_instance_name}`;
+
+        // Usar número direto se fornecido, senão usar do banco
+        const whatsappNumber = number || contact.whatsapp_number;
+
+        payload.number = whatsappNumber;
+        payload.mediatype = mediatype || 'document';
+        payload.mimetype = mimetype || 'application/octet-stream';
+        payload.caption = caption || message || '';
+        payload.fileName = fileName || 'file';
+
+        // Usar base64 se fornecido, senão usar URL
+        if (media) {
+          payload.media = media; // Base64 string
+        } else if (media_url) {
+          payload.media = media_url; // URL pública
+        }
       } else {
-        return new Response(JSON.stringify({ error: 'Invalid message type or missing media_url' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        return new Response(JSON.stringify({ error: 'Invalid message type' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
       }
 
       console.log('Sending message to Evolution API:', payload)
@@ -107,8 +159,17 @@ serve(async (req) => {
 
       if (!messageResponse.ok) {
         console.error('Failed to send message:', messageData)
-        return new Response(`Failed to send message: ${messageData.message || 'Unknown error'}`, { status: 400 })
+        return new Response(`Failed to send message: ${messageData.message || 'Unknown error'}`, {
+          status: 400,
+          headers: corsHeaders
+        })
       }
+
+      // Mapear mediatype para message_type válido
+      let dbMessageType = 'document'; // Default
+      if (mediatype === 'image') dbMessageType = 'image';
+      else if (mediatype === 'video') dbMessageType = 'video';
+      else if (mediatype === 'audio') dbMessageType = 'audio';
 
       const { data: savedMessage, error: saveError } = await supabase
         .from('messages')
@@ -116,9 +177,9 @@ serve(async (req) => {
           user_id: user_id,
           contact_id: contact_id,
           whatsapp_message_id: messageData.key?.id,
-          content: message,
-          message_type: message_type,
-          media_url: media_url,
+          content: message_type === 'text' ? message : (caption || fileName || 'Arquivo enviado'),
+          message_type: message_type === 'text' ? 'text' : dbMessageType,
+          media_url: message_type === 'media' && media_url ? media_url : null,
           is_from_contact: false,
           timestamp: new Date().toISOString()
         })
@@ -127,7 +188,10 @@ serve(async (req) => {
 
       if (saveError) {
         console.error('Error saving message:', saveError)
-        return new Response('Message sent but failed to save', { status: 500 })
+        return new Response('Message sent but failed to save', {
+          status: 500,
+          headers: corsHeaders
+        })
       }
 
       return new Response(JSON.stringify({
@@ -139,9 +203,15 @@ serve(async (req) => {
       })
     }
 
-    return new Response('Method not allowed', { status: 405 })
+    return new Response('Method not allowed', {
+      status: 405,
+      headers: corsHeaders
+    })
   } catch (error) {
     console.error('Send message error:', error)
-    return new Response('Internal server error', { status: 500 })
+    return new Response('Internal server error', {
+      status: 500,
+      headers: corsHeaders
+    })
   }
 })
