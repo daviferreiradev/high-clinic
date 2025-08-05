@@ -11,7 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Separator } from "@/components/ui/separator";
-import { ChatWindow } from "@/components/chat/ChatWindow";
+import { ChatModal } from "@/components/dashboard/chat/ChatModal";
 import { ContactModal } from "./ContactModal";
 import { ContactTagsManager } from "./ContactTagsManager";
 import { ColumnMenuActions } from "./ColumnMenuActions";
@@ -856,9 +856,9 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                     ) : null}
                 </DragOverlay>
 
-                {/* Chat Window */}
+                {/* Chat Modal */}
                 {selectedContact && (
-                    <ChatWindow
+                    <ChatModal
                         contact={selectedContact}
                         onClose={() => setSelectedContact(null)}
                     />

@@ -1,12 +1,19 @@
 import { useState, useRef, useEffect } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
-import { Send, Phone, Video, MoreVertical } from "lucide-react";
-import { formatDistanceToNow, format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import {
+    Send,
+    Phone,
+    Video,
+    MoreVertical,
+    Smile,
+    Paperclip,
+} from "lucide-react";
+import { format } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
+import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
 
 interface Contact {
     id: string;
@@ -41,8 +48,11 @@ export const ChatMessages = ({
     onSendMessage,
 }: ChatMessagesProps) => {
     const [newMessage, setNewMessage] = useState("");
+    const [showEmojiPicker, setShowEmojiPicker] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
-    const inputRef = useRef<HTMLInputElement>(null);
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const { toast } = useToast();
 
     useEffect(() => {
         scrollToBottom();
@@ -56,16 +66,91 @@ export const ChatMessages = ({
         if (newMessage.trim()) {
             onSendMessage(newMessage);
             setNewMessage("");
-            inputRef.current?.focus();
+            textareaRef.current?.focus();
         }
     };
 
-    const handleKeyPress = (e: React.KeyboardEvent) => {
+    const handleKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
             handleSendMessage();
         }
     };
+
+    const onEmojiClick = (emojiData: EmojiClickData) => {
+        const textarea = textareaRef.current;
+        if (!textarea) {
+            // Fallback para quando não conseguir acessar o textarea
+            setNewMessage((prev) => prev + emojiData.emoji);
+            return;
+        }
+
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const currentValue = newMessage;
+
+        // Insere o emoji na posição do cursor
+        const newValue =
+            currentValue.slice(0, start) +
+            emojiData.emoji +
+            currentValue.slice(end);
+        setNewMessage(newValue);
+
+        // Restore cursor position after emoji
+        setTimeout(() => {
+            const newCursorPosition = start + emojiData.emoji.length;
+            textarea.focus();
+            textarea.setSelectionRange(newCursorPosition, newCursorPosition);
+        }, 0);
+    };
+
+    const handleFileUpload = () => {
+        fileInputRef.current?.click();
+    };
+
+    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = e.target.files;
+        if (!files || files.length === 0) return;
+
+        // For now, just show a toast that file upload is coming soon
+        // In a real implementation, you would upload the file and send it
+        toast({
+            title: "Upload de arquivo",
+            description:
+                "Funcionalidade em desenvolvimento. Em breve você poderá enviar arquivos!",
+        });
+
+        // Reset the file input
+        if (fileInputRef.current) {
+            fileInputRef.current.value = "";
+        }
+    };
+
+    // Close emoji picker when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            const target = event.target as HTMLElement;
+
+            // Verifica se o clique foi fora do emoji picker e fora do botão de emoji
+            if (
+                showEmojiPicker &&
+                !target.closest(".emoji-picker-react") &&
+                !target.closest('[title="Adicionar emoji"]') &&
+                !target.closest(".epr-emoji-category") &&
+                !target.closest(".epr-emoji") &&
+                !target.closest(".epr-search") &&
+                !target.closest(".epr-category-nav")
+            ) {
+                setShowEmojiPicker(false);
+            }
+        };
+
+        // Usando 'click' ao invés de 'mousedown' para evitar conflitos
+        document.addEventListener("click", handleClickOutside);
+        return () => {
+            document.removeEventListener("click", handleClickOutside);
+        };
+    }, [showEmojiPicker]);
 
     const getContactInitials = (name: string | null, number: string) => {
         if (name) {
@@ -192,23 +277,80 @@ export const ChatMessages = ({
             </ScrollArea>
 
             {/* Input de nova mensagem */}
-            <div className="p-4 border-t border-border bg-card">
-                <div className="flex items-center space-x-2">
-                    <Input
-                        ref={inputRef}
+            <div className="p-4 border-t border-border bg-card relative">
+                {/* File input (hidden) */}
+                <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileChange}
+                    multiple
+                    accept="image/*,video/*,.pdf,.doc,.docx,.txt,.zip,.rar"
+                    className="hidden"
+                />
+
+                {/* Emoji Picker */}
+                {showEmojiPicker && (
+                    <div className="absolute bottom-full left-4 mb-2 z-50">
+                        <EmojiPicker
+                            onEmojiClick={onEmojiClick}
+                            width={350}
+                            height={400}
+                            searchDisabled={false}
+                            skinTonesDisabled={false}
+                            previewConfig={{
+                                showPreview: false,
+                            }}
+                            lazyLoadEmojis={true}
+                        />
+                    </div>
+                )}
+
+                {/* Text area for message input */}
+                <div className="flex flex-col space-y-2">
+                    <Textarea
+                        ref={textareaRef}
                         value={newMessage}
                         onChange={(e) => setNewMessage(e.target.value)}
-                        onKeyPress={handleKeyPress}
+                        onKeyDown={handleKeyDown}
                         placeholder="Digite sua mensagem..."
-                        className="flex-1"
+                        className="min-h-[60px] max-h-[120px] resize-none"
                     />
-                    <Button
-                        onClick={handleSendMessage}
-                        size="icon"
-                        disabled={!newMessage.trim()}
-                    >
-                        <Send className="w-4 h-4" />
-                    </Button>
+
+                    {/* Action buttons */}
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() =>
+                                    setShowEmojiPicker(!showEmojiPicker)
+                                }
+                                title="Adicionar emoji"
+                                className="h-8 w-8"
+                            >
+                                <Smile className="w-4 h-4" />
+                            </Button>
+
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={handleFileUpload}
+                                title="Enviar arquivo"
+                                className="h-8 w-8"
+                            >
+                                <Paperclip className="w-4 h-4" />
+                            </Button>
+                        </div>
+
+                        <Button
+                            onClick={handleSendMessage}
+                            disabled={!newMessage.trim()}
+                            size="icon"
+                            className="h-8 w-8"
+                        >
+                            <Send className="w-4 h-4" />
+                        </Button>
+                    </div>
                 </div>
             </div>
         </>
