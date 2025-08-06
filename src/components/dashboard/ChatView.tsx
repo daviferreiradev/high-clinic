@@ -25,6 +25,9 @@ import { useToast } from "@/hooks/use-toast";
 import { ContactsList } from "@/components/dashboard/chat/ContactsList";
 import { ChatMessages } from "@/components/dashboard/chat/ChatMessages";
 import { DealsPanel } from "@/components/dashboard/chat/DealsPanel";
+import { Database } from "@/types/database.types";
+
+type Service = Database["public"]["Tables"]["services"]["Row"];
 
 interface Contact {
     id: string;
@@ -57,6 +60,7 @@ interface Deal {
     contact_id: string;
     user_id: string;
     pipeline_column_id: string | null;
+    service_id: string | null;
     currency: string;
     created_at: string;
     updated_at: string;
@@ -75,6 +79,7 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
     );
     const [messages, setMessages] = useState<Message[]>([]);
     const [deals, setDeals] = useState<Deal[]>([]);
+    const [services, setServices] = useState<Service[]>([]);
     const [searchTerm, setSearchTerm] = useState("");
     const [loading, setLoading] = useState(true);
 
@@ -149,12 +154,29 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
         [user?.id, toast]
     );
 
-    // Carregar contatos
+    const loadServices = useCallback(async () => {
+        try {
+            const { data, error } = await supabase
+                .from("services")
+                .select("*")
+                .eq("user_id", user?.id)
+                .order("name", { ascending: true });
+
+            if (error) throw error;
+            setServices(data || []);
+        } catch (error) {
+            console.error("Erro ao carregar serviços:", error);
+            // Don't show toast for services error since it's optional
+        }
+    }, [user?.id]);
+
+    // Carregar contatos e serviços
     useEffect(() => {
         if (user) {
             loadContacts();
+            loadServices();
         }
-    }, [user, loadContacts]);
+    }, [user, loadContacts, loadServices]);
 
     // Definir contato inicial quando fornecido
     useEffect(() => {
@@ -581,6 +603,7 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
                         <DealsPanel
                             contact={selectedContact}
                             deals={deals}
+                            services={services}
                             onCreateDeal={createDeal}
                             onUpdateDeal={updateDeal}
                             onDeleteDeal={deleteDeal}

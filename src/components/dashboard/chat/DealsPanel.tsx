@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +41,9 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { Database } from "@/types/database.types";
+
+type Service = Database["public"]["Tables"]["services"]["Row"];
 
 interface Contact {
     id: string;
@@ -60,6 +63,7 @@ interface Deal {
     contact_id: string;
     user_id: string;
     pipeline_column_id: string | null;
+    service_id: string | null;
     currency: string;
     created_at: string;
     updated_at: string;
@@ -68,6 +72,7 @@ interface Deal {
 interface DealsPanelProps {
     contact: Contact;
     deals: Deal[];
+    services: Service[];
     onCreateDeal: (
         dealData: Omit<
             Deal,
@@ -89,6 +94,7 @@ interface DealsPanelProps {
 export const DealsPanel = ({
     contact,
     deals,
+    services,
     onCreateDeal,
     onUpdateDeal,
     onDeleteDeal,
@@ -103,6 +109,7 @@ export const DealsPanel = ({
         notes: "",
         expected_close_date: "",
         pipeline_column_id: null,
+        service_id: "",
         currency: "BRL",
     });
 
@@ -116,6 +123,7 @@ export const DealsPanel = ({
             notes: newDeal.notes.trim() || null,
             expected_close_date: newDeal.expected_close_date || null,
             pipeline_column_id: newDeal.pipeline_column_id,
+            service_id: newDeal.service_id || null,
             currency: newDeal.currency,
         };
 
@@ -129,6 +137,7 @@ export const DealsPanel = ({
             notes: "",
             expected_close_date: "",
             pipeline_column_id: null,
+            service_id: "",
             currency: "BRL",
         });
         setIsNewDealOpen(false);
@@ -155,6 +164,8 @@ export const DealsPanel = ({
         if (editingDeal.expected_close_date !== undefined)
             updatedData.expected_close_date =
                 editingDeal.expected_close_date || null;
+        if (editingDeal.service_id !== undefined)
+            updatedData.service_id = editingDeal.service_id || null;
 
         onUpdateDeal(editingDeal.id, updatedData);
         setIsEditDealOpen(false);
@@ -298,6 +309,36 @@ export const DealsPanel = ({
                                     </Select>
                                 </div>
                                 <div className="grid gap-2">
+                                    <Label htmlFor="service">Serviço</Label>
+                                    <Select
+                                        value={newDeal.service_id}
+                                        onValueChange={(value) =>
+                                            setNewDeal({
+                                                ...newDeal,
+                                                service_id: value,
+                                            })
+                                        }
+                                    >
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Selecione um serviço" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {[...services]
+                                                .sort((a, b) =>
+                                                    a.name.localeCompare(b.name)
+                                                )
+                                                .map((service) => (
+                                                    <SelectItem
+                                                        key={service.id}
+                                                        value={service.id}
+                                                    >
+                                                        {service.name}
+                                                    </SelectItem>
+                                                ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="grid gap-2">
                                     <Label htmlFor="expected_date">
                                         Data Esperada
                                     </Label>
@@ -421,6 +462,40 @@ export const DealsPanel = ({
                                                 <SelectItem value="lost">
                                                     Perdido
                                                 </SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="edit-service">
+                                            Serviço
+                                        </Label>
+                                        <Select
+                                            value={editingDeal.service_id || ""}
+                                            onValueChange={(value) =>
+                                                setEditingDeal({
+                                                    ...editingDeal,
+                                                    service_id: value || null,
+                                                })
+                                            }
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Selecione um serviço" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {[...services]
+                                                    .sort((a, b) =>
+                                                        a.name.localeCompare(
+                                                            b.name
+                                                        )
+                                                    )
+                                                    .map((service) => (
+                                                        <SelectItem
+                                                            key={service.id}
+                                                            value={service.id}
+                                                        >
+                                                            {service.name}
+                                                        </SelectItem>
+                                                    ))}
                                             </SelectContent>
                                         </Select>
                                     </div>

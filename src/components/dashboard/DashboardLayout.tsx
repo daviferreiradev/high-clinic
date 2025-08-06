@@ -14,6 +14,7 @@ import {
     Users,
     Zap,
     Sparkles,
+    Briefcase,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { WhatsAppOnboarding } from "./WhatsAppOnboarding";
@@ -21,6 +22,7 @@ import { DashboardView } from "./DashboardView";
 import { ContactsManager } from "./ContactsManager";
 import { TagsManager } from "./TagsManager";
 import { QuickResponsesManager } from "./QuickResponsesManager";
+import { ServicesManager } from "./ServicesManagerSimple";
 import { AnalyticsView } from "./AnalyticsView";
 import { SettingsView } from "./SettingsView";
 import { HelpCenter } from "./HelpCenter";
@@ -39,6 +41,7 @@ export const DashboardLayout = () => {
         | "help"
         | "contacts"
         | "tags"
+        | "services"
         | "quick-responses"
     >("pipeline");
     const [showOnboarding, setShowOnboarding] = useState(false);
@@ -86,6 +89,8 @@ export const DashboardLayout = () => {
                 return <ContactsManager />;
             case "tags":
                 return <TagsManager />;
+            case "services":
+                return <ServicesManager />;
             case "quick-responses":
                 return <QuickResponsesManager />;
             case "analytics":
@@ -215,6 +220,27 @@ export const DashboardLayout = () => {
                             <Tags className="w-4 h-4 flex-shrink-0" />
                             {!sidebarCollapsed && (
                                 <span className="ml-2">Tags</span>
+                            )}
+                        </Button>
+                        <Button
+                            variant={
+                                activeTab === "services" ? "default" : "ghost"
+                            }
+                            onClick={() => handleTabChange("services")}
+                            className={`w-full ${
+                                sidebarCollapsed
+                                    ? "justify-center px-0"
+                                    : "justify-start"
+                            } ${
+                                activeTab === "services"
+                                    ? ""
+                                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                            }`}
+                            title={sidebarCollapsed ? "Serviços" : ""}
+                        >
+                            <Briefcase className="w-4 h-4 flex-shrink-0" />
+                            {!sidebarCollapsed && (
+                                <span className="ml-2">Serviços</span>
                             )}
                         </Button>
                         <Button
