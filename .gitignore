@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Dependency manager lockfiles
+bun.lockb
+yarn.lock
