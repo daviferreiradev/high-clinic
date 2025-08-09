@@ -329,10 +329,6 @@ export const TagsManager = () => {
                                 Crie tags para organizar seus contatos e
                                 conversas.
                             </p>
-                            <Button onClick={openCreateDialog}>
-                                <Plus className="w-4 h-4 mr-2" />
-                                Criar primeira tag
-                            </Button>
                         </>
                     )}
                 </div>

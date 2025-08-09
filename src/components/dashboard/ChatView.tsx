@@ -588,8 +588,8 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
                     ) : (
                         <div className="flex-1 flex items-center justify-center text-muted-foreground">
                             <div className="text-center">
-                                <MessageSquare className="w-16 h-16 mx-auto mb-4 opacity-50" />
-                                <p className="text-lg">
+                                <MessageSquare className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                                <p className="text-sm">
                                     Selecione uma conversa para começar
                                 </p>
                             </div>
@@ -609,9 +609,13 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
                             onDeleteDeal={deleteDeal}
                         />
                     ) : (
-                        <div className="p-4 text-center text-muted-foreground">
-                            <User className="w-16 h-16 mx-auto mb-4 opacity-50" />
-                            <p>Selecione um contato para ver as informações</p>
+                        <div className="flex h-full items-center justify-center">
+                            <div className="text-center text-muted-foreground">
+                                <User className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                                <p className="text-sm">
+                                    Selecione um contato para ver as informações
+                                </p>
+                            </div>
                         </div>
                     )}
                 </div>

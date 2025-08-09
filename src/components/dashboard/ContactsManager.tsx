@@ -372,10 +372,10 @@ export const ContactsManager = () => {
                 </div>
             ) : filteredContacts.length === 0 ? (
                 <div className="text-center py-12">
-                    <UserCheck className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
+                    <UserCheck className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
                     {contactsSearchTerm ? (
                         <>
-                            <h3 className="text-2xl font-bold mb-2">
+                            <h3 className="text-xl font-semibold mb-2">
                                 Nenhum contato encontrado
                             </h3>
                             <p className="text-muted-foreground">

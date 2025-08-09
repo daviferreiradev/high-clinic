@@ -64,8 +64,8 @@ export const ContactsList = ({
         return (
             <div className="flex-1 flex items-center justify-center">
                 <div className="text-center text-muted-foreground">
-                    <User className="w-12 h-12 mx-auto mb-2 opacity-50" />
-                    <p>Nenhum contato encontrado</p>
+                    <User className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                    <p className="text-sm">Nenhum contato encontrado</p>
                 </div>
             </div>
         );

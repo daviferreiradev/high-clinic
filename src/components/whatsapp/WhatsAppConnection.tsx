@@ -448,8 +448,7 @@ export const WhatsAppConnection = ({
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle className="flex items-center gap-2">
-                            <Smartphone className="w-5 h-5" />
+                        <CardTitle className="text-lg mb-1">
                             Conexão WhatsApp
                         </CardTitle>
                         <CardDescription>
@@ -473,8 +472,8 @@ export const WhatsAppConnection = ({
                         <div className="p-8 bg-muted/30 rounded-lg">
                             <WifiOff className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
                             <p className="text-muted-foreground mb-4">
-                                Seu WhatsApp não está conectado. <br />Clique no botão
-                                abaixo para iniciar a conexão.
+                                Seu WhatsApp não está conectado. <br />
+                                Clique no botão abaixo para iniciar a conexão.
                             </p>
                             <Button
                                 onClick={createInstance}

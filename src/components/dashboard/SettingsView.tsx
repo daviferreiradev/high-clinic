@@ -60,7 +60,9 @@ export const SettingsView = () => {
                 <TabsContent value="general" className="space-y-4">
                     <Card>
                         <CardHeader>
-                            <CardTitle>Configurações Gerais</CardTitle>
+                            <CardTitle className="text-lg mb-1">
+                                Configurações Gerais
+                            </CardTitle>
                         </CardHeader>
                         <CardContent>
                             <div className="text-center py-8 text-muted-foreground">
