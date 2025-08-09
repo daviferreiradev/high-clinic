@@ -1,0 +1,17 @@
+# Força o Nixpacks a usar o provedor Node.js, ignorando a detecção automática.
+providers = ["node"]
+
+# Define explicitamente todas as fases do build
+[phases]
+
+# Na fase de setup, especifica a versão 18 do Node.js
+setup.nixPkgs = ["nodejs-18_x"]
+
+# Define o comando de instalação
+install.cmd = "npm install"
+
+# Define o comando de build
+build.cmd = "npm run build"
+
+# Define o comando para iniciar a aplicação
+start.cmd = "npm run preview -- --host --port $PORT"
