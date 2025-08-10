@@ -118,11 +118,18 @@ export const DashboardLayout = () => {
                     {/* Logo and Toggle */}
                     <div className="p-4 border-b border-sidebar-border flex items-center justify-between">
                         {!sidebarCollapsed && (
-                            <h1 className="text-xl font-bold">
-                                <span className="text-white tracking-wider">
-                                    High | Clinic
-                                </span>
-                            </h1>
+                            <div className="flex items-center">
+                                <img
+                                    src="/public/high-clinic-logo.svg"
+                                    alt="HighClinic Logo"
+                                    className="h-5 w-5 mr-3"
+                                />
+                                <h1 className="text-lg font-semibold">
+                                    <span className="text-white tracking-wider">
+                                        HighClinic
+                                    </span>
+                                </h1>
+                            </div>
                         )}
                         <Button
                             variant="ghost"
