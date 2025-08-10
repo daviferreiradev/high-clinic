@@ -120,7 +120,7 @@ export const DashboardLayout = () => {
                         {!sidebarCollapsed && (
                             <div className="flex items-center">
                                 <img
-                                    src="/public/high-clinic-logo.svg"
+                                    src="/high-clinic-logo.svg"
                                     alt="HighClinic Logo"
                                     className="h-5 w-5 mr-3"
                                 />
