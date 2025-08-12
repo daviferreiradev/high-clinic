@@ -10,6 +10,7 @@ import { Loader2 } from "lucide-react";
 import NotFound from "./pages/NotFound";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import WhatsAppSettings from "./pages/WhatsAppSettings";
+import AdminPage from "./pages/AdminPage";
 
 const queryClient = new QueryClient();
 
@@ -30,6 +31,7 @@ const AppContent = () => {
     return (
         <Routes>
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+            <Route path="/admin" element={<AdminPage />} />
             {user ? (
                 <>
                     <Route path="/" element={<DashboardLayout />} />

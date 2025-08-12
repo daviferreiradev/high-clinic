@@ -444,7 +444,7 @@ export const WhatsAppConnection = ({
     };
 
     return (
-        <Card className="shadow-lg">
+        <Card>
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
