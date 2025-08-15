@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
@@ -14,19 +15,10 @@ import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import {
-    Mail,
-    Phone,
-    Calendar,
-    DollarSign,
-    Eye,
-    Edit2,
-    Save,
-    X,
-} from "lucide-react";
+import { Mail, Calendar, DollarSign, Eye, Edit2, Save, X } from "lucide-react";
 import { formatDistanceToNow, format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Contact, Deal } from "@/types/dashboard";
+import { Contact } from "@/types/dashboard";
 import { ContactTagsManager } from "./ContactTagsManager";
 
 interface ContactModalProps {
@@ -57,6 +49,7 @@ export const ContactModal = ({
     onContactUpdate,
 }: ContactModalProps) => {
     const { user } = useAuth();
+    const navigate = useNavigate();
     const [deals, setDeals] = useState<DealWithColumn[]>([]);
     const [loading, setLoading] = useState(true);
     const [isEditing, setIsEditing] = useState(false);
@@ -138,6 +131,38 @@ export const ContactModal = ({
     const handleCancelEdit = () => {
         setEditedContact(contact);
         setIsEditing(false);
+    };
+
+    const handleViewDeal = (dealId: string) => {
+        // Fecha o modal e navega para o chat com o contato selecionado
+        onClose();
+        // Adiciona um timestamp para forçar navegação mesmo se for o mesmo contato
+        const timestamp = Date.now();
+        navigate(`/?view=chat&contact=${contact.id}&t=${timestamp}`, {
+            replace: true,
+        });
+    };
+
+    const getStatusBadge = (status: string) => {
+        const statusConfig = {
+            won: {
+                label: "Ganho",
+                className: "bg-green-100 text-green-800 border-green-200",
+            },
+            lost: {
+                label: "Perdido",
+                className: "bg-red-100 text-red-800 border-red-200",
+            },
+            open: {
+                label: "Aberto",
+                className: "bg-yellow-100 text-yellow-800 border-yellow-200",
+            },
+        };
+
+        return (
+            statusConfig[status as keyof typeof statusConfig] ||
+            statusConfig.open
+        );
     };
 
     // Fetch deals for this contact
@@ -245,16 +270,14 @@ export const ContactModal = ({
                                     </Button>
                                 </>
                             ) : (
-                                <>
-                                    <Button
-                                        onClick={() => setIsEditing(true)}
-                                        size="sm"
-                                        variant="outline"
-                                    >
-                                        <Edit2 className="w-4 h-4 mr-1" />
-                                        Editar
-                                    </Button>
-                                </>
+                                <Button
+                                    onClick={() => setIsEditing(true)}
+                                    size="sm"
+                                    variant="outline"
+                                >
+                                    <Edit2 className="w-4 h-4 mr-1" />
+                                    Editar
+                                </Button>
                             )}
                         </div>
                     </div>
@@ -403,62 +426,81 @@ export const ContactModal = ({
                                     Carregando negócios...
                                 </p>
                             </div>
-                        ) : deals.length === 0 ? (
-                            <div className="text-center py-12 bg-muted/30 rounded-lg">
-                                <DollarSign className="w-12 h-12 text-muted-foreground mx-auto mb-2" />
-                                <p className="text-muted-foreground font-medium">
-                                    Nenhum negócio encontrado para este contato
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                    Os negócios aparecerão aqui quando forem
-                                    criados
-                                </p>
-                            </div>
                         ) : (
-                            <div className="space-y-4">
-                                {deals.map((deal) => (
-                                    <div
-                                        key={deal.id}
-                                        className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors"
-                                    >
-                                        <div className="flex-1">
-                                            <h4 className="font-medium text-base mb-2">
-                                                {deal.title}
-                                            </h4>
-                                            <div className="flex items-center space-x-4">
-                                                <span className="text-sm font-semibold text-green-600">
-                                                    {formatCurrency(deal.value)}
-                                                </span>
-                                                <Badge
-                                                    variant="outline"
-                                                    className="text-xs"
-                                                >
-                                                    {deal.pipeline_columns
-                                                        ?.name || "Sem etapa"}
-                                                </Badge>
-                                                <span className="text-xs text-muted-foreground">
-                                                    {formatDistanceToNow(
-                                                        new Date(
-                                                            deal.created_at
-                                                        ),
-                                                        {
-                                                            addSuffix: true,
-                                                            locale: ptBR,
-                                                        }
-                                                    )}
-                                                </span>
-                                            </div>
-                                        </div>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className="ml-4"
-                                        >
-                                            <Eye className="w-4 h-4" />
-                                        </Button>
+                            <>
+                                {deals.length === 0 ? (
+                                    <div className="text-center py-12 bg-muted/30 rounded-lg">
+                                        <DollarSign className="w-12 h-12 text-muted-foreground mx-auto mb-2" />
+                                        <p className="text-muted-foreground font-medium">
+                                            Nenhum negócio encontrado para este
+                                            contato
+                                        </p>
+                                        <p className="text-sm text-muted-foreground">
+                                            Os negócios aparecerão aqui quando
+                                            forem criados
+                                        </p>
                                     </div>
-                                ))}
-                            </div>
+                                ) : (
+                                    <div className="space-y-4">
+                                        {deals.map((deal) => (
+                                            <div
+                                                key={deal.id}
+                                                className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors"
+                                            >
+                                                <div className="flex-1">
+                                                    <h4 className="font-medium text-base mb-2">
+                                                        {deal.title}
+                                                    </h4>
+                                                    <div className="flex items-center space-x-4">
+                                                        <span className="text-sm font-semibold text-green-600">
+                                                            {formatCurrency(
+                                                                deal.value
+                                                            )}
+                                                        </span>
+                                                        <Badge
+                                                            variant="outline"
+                                                            className={`text-xs ${
+                                                                getStatusBadge(
+                                                                    deal.status
+                                                                ).className
+                                                            }`}
+                                                        >
+                                                            {
+                                                                getStatusBadge(
+                                                                    deal.status
+                                                                ).label
+                                                            }
+                                                        </Badge>
+                                                        <span className="text-xs text-muted-foreground">
+                                                            {formatDistanceToNow(
+                                                                new Date(
+                                                                    deal.created_at
+                                                                ),
+                                                                {
+                                                                    addSuffix:
+                                                                        true,
+                                                                    locale: ptBR,
+                                                                }
+                                                            )}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="ml-4"
+                                                    onClick={() =>
+                                                        handleViewDeal(deal.id)
+                                                    }
+                                                    title="Ver negócio no chat"
+                                                >
+                                                    <Eye className="w-4 h-4" />
+                                                </Button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </>
                         )}
                     </div>
                 </div>

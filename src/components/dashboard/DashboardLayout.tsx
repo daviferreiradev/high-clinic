@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
     Settings,
@@ -32,6 +34,8 @@ import { Contact } from "@/types/dashboard";
 
 export const DashboardLayout = () => {
     const { user, signOut } = useAuth();
+    const [searchParams] = useSearchParams();
+    const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState<
         | "pipeline"
         | "chat"
@@ -49,6 +53,40 @@ export const DashboardLayout = () => {
     const [selectedChatContact, setSelectedChatContact] =
         useState<Contact | null>(null);
 
+    // Processar parâmetros de URL para navegação direta
+    useEffect(() => {
+        const view = searchParams.get("view");
+        const contactId = searchParams.get("contact");
+
+        if (view === "chat" && contactId && user?.id) {
+            // Buscar o contato e abrir o chat
+            const fetchContact = async () => {
+                try {
+                    const { data, error } = await supabase
+                        .from("contacts")
+                        .select("*")
+                        .eq("id", contactId)
+                        .eq("user_id", user.id)
+                        .single();
+
+                    if (error) {
+                        console.error("Erro ao buscar contato:", error);
+                        return;
+                    }
+
+                    if (data) {
+                        setSelectedChatContact(data);
+                        setActiveTab("chat");
+                    }
+                } catch (error) {
+                    console.error("Erro ao buscar contato:", error);
+                }
+            };
+
+            fetchContact();
+        }
+    }, [searchParams, user?.id]);
+
     const handleOnboardingComplete = () => {
         setShowOnboarding(false);
     };
@@ -56,12 +94,16 @@ export const DashboardLayout = () => {
     const handleOpenChat = (contact: Contact) => {
         setSelectedChatContact(contact);
         setActiveTab("chat");
+        // Atualizar URL com parâmetros do chat
+        navigate(`/?view=chat&contact=${contact.id}`, { replace: true });
     };
 
     // Limpar contato selecionado quando sair da aba de chat
     const handleTabChange = (tab: typeof activeTab) => {
         if (activeTab === "chat" && tab !== "chat") {
             setSelectedChatContact(null);
+            // Limpar parâmetros de URL quando sair do chat
+            navigate("/", { replace: true });
         }
         setActiveTab(tab);
     };
