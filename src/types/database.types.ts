@@ -330,6 +330,7 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          price: number
           updated_at: string
           user_id: string
         }
@@ -337,6 +338,7 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          price?: number
           updated_at?: string
           user_id: string
         }
@@ -344,6 +346,7 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+          price?: number
           updated_at?: string
           user_id?: string
         }
@@ -574,6 +577,9 @@ export type CompositeTypes<
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
   ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
   : never
+
+// Type aliases for commonly used table types
+export type Service = Tables<"services">;
 
 export const Constants = {
   graphql_public: {

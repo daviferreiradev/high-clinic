@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState } from "react";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,10 +40,10 @@ import {
     MoreVertical,
 } from "lucide-react";
 import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { Database } from "@/types/database.types";
 
 type Service = Database["public"]["Tables"]["services"]["Row"];
+type DealStatus = "open" | "won" | "lost";
 
 interface Contact {
     id: string;
@@ -57,7 +57,7 @@ interface Deal {
     id: string;
     title: string;
     value: number;
-    status: "open" | "won" | "lost";
+    status: DealStatus;
     notes: string | null;
     expected_close_date: string | null;
     contact_id: string;
@@ -105,7 +105,7 @@ export const DealsPanel = ({
     const [newDeal, setNewDeal] = useState({
         title: "",
         value: "",
-        status: "open" as "open" | "won" | "lost",
+        status: "open" as DealStatus,
         notes: "",
         expected_close_date: "",
         pipeline_column_id: null,
@@ -285,10 +285,7 @@ export const DealsPanel = ({
                                         onValueChange={(value) =>
                                             setNewDeal({
                                                 ...newDeal,
-                                                status: value as
-                                                    | "open"
-                                                    | "won"
-                                                    | "lost",
+                                                status: value as DealStatus,
                                             })
                                         }
                                     >
@@ -318,23 +315,41 @@ export const DealsPanel = ({
                                                 service_id: value,
                                             })
                                         }
+                                        disabled={services.length === 0}
                                     >
                                         <SelectTrigger>
-                                            <SelectValue placeholder="Selecione um serviço" />
+                                            <SelectValue
+                                                placeholder={
+                                                    services.length === 0
+                                                        ? "Nenhum serviço cadastrado. Cadastre no menu 'Serviços'."
+                                                        : "Selecione um serviço"
+                                                }
+                                            />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            {[...services]
-                                                .sort((a, b) =>
-                                                    a.name.localeCompare(b.name)
-                                                )
-                                                .map((service) => (
-                                                    <SelectItem
-                                                        key={service.id}
-                                                        value={service.id}
-                                                    >
-                                                        {service.name}
-                                                    </SelectItem>
-                                                ))}
+                                            {services.length > 0 ? (
+                                                [...services]
+                                                    .sort((a, b) =>
+                                                        a.name.localeCompare(
+                                                            b.name
+                                                        )
+                                                    )
+                                                    .map((service) => (
+                                                        <SelectItem
+                                                            key={service.id}
+                                                            value={service.id}
+                                                        >
+                                                            {service.name}
+                                                        </SelectItem>
+                                                    ))
+                                            ) : (
+                                                <SelectItem
+                                                    value="no-service"
+                                                    disabled
+                                                >
+                                                    Nenhum serviço disponível
+                                                </SelectItem>
+                                            )}
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -442,10 +457,7 @@ export const DealsPanel = ({
                                             onValueChange={(value) =>
                                                 setEditingDeal({
                                                     ...editingDeal,
-                                                    status: value as
-                                                        | "open"
-                                                        | "won"
-                                                        | "lost",
+                                                    status: value as DealStatus,
                                                 })
                                             }
                                         >

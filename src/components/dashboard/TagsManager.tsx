@@ -333,7 +333,7 @@ export const TagsManager = () => {
                     )}
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
                     {filteredTags.map((tag) => (
                         <Card
                             key={tag.id}
@@ -348,7 +348,7 @@ export const TagsManager = () => {
                                                 backgroundColor: tag.color,
                                             }}
                                         ></div>
-                                        <span className="truncate">
+                                        <span className="truncate text-lg font-semibold">
                                             {tag.name}
                                         </span>
                                     </div>

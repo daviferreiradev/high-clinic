@@ -23,7 +23,17 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Plus, Edit2, Trash2, MoreVertical, Briefcase } from "lucide-react";
+import {
+    Plus,
+    Edit2,
+    Trash2,
+    MoreVertical,
+    Briefcase,
+    Search,
+    ArrowUpDown,
+    ArrowUp,
+    ArrowDown,
+} from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { supabase } from "@/integrations/supabase/client";
@@ -40,6 +50,10 @@ export const ServicesManager = () => {
     const [isEditServiceOpen, setIsEditServiceOpen] = useState(false);
     const [editingService, setEditingService] = useState<Service | null>(null);
     const [newServiceName, setNewServiceName] = useState("");
+    const [newServicePrice, setNewServicePrice] = useState("");
+    const [searchTerm, setSearchTerm] = useState("");
+    const [sortBy, setSortBy] = useState<"name" | "price">("name");
+    const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
 
     const fetchServices = useCallback(async () => {
         if (!user) return;
@@ -81,6 +95,7 @@ export const ServicesManager = () => {
                 .insert([
                     {
                         name: newServiceName.trim(),
+                        price: parseFloat(newServicePrice) || 0,
                         user_id: user.id,
                     },
                 ])
@@ -93,6 +108,7 @@ export const ServicesManager = () => {
                 [...prev, data].sort((a, b) => a.name.localeCompare(b.name))
             );
             setNewServiceName("");
+            setNewServicePrice("");
             setIsNewServiceOpen(false);
 
             toast({
@@ -115,13 +131,14 @@ export const ServicesManager = () => {
     };
 
     const handleUpdateService = async () => {
-        if (!editingService || !editingService.name.trim()) return;
+        if (!editingService?.name?.trim()) return;
 
         try {
             const { data, error } = await supabase
                 .from("services")
                 .update({
                     name: editingService.name.trim(),
+                    price: editingService.price || 0,
                 })
                 .eq("id", editingService.id)
                 .eq("user_id", editingService.user_id)
@@ -186,6 +203,34 @@ export const ServicesManager = () => {
         }
     };
 
+    // Função para filtrar e ordenar serviços
+    const getFilteredAndSortedServices = () => {
+        const filtered = services.filter((service) =>
+            service.name.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+
+        return filtered.sort((a, b) => {
+            if (sortBy === "name") {
+                const comparison = a.name.localeCompare(b.name);
+                return sortOrder === "asc" ? comparison : -comparison;
+            } else {
+                const aPrice = a.price || 0;
+                const bPrice = b.price || 0;
+                const comparison = aPrice - bPrice;
+                return sortOrder === "asc" ? comparison : -comparison;
+            }
+        });
+    };
+
+    const handleSort = (field: "name" | "price") => {
+        if (sortBy === field) {
+            setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+        } else {
+            setSortBy(field);
+            setSortOrder("asc");
+        }
+    };
+
     if (isLoading) {
         return (
             <div className="h-full flex items-center justify-center">
@@ -193,6 +238,8 @@ export const ServicesManager = () => {
             </div>
         );
     }
+
+    const filteredServices = getFilteredAndSortedServices();
 
     return (
         <div className="h-full flex flex-col">
@@ -207,75 +254,160 @@ export const ServicesManager = () => {
                             Gerencie os serviços oferecidos pela sua clínica
                         </p>
                     </div>
-                    <Dialog
-                        open={isNewServiceOpen}
-                        onOpenChange={setIsNewServiceOpen}
-                    >
-                        <DialogTrigger asChild>
-                            <Button>
-                                <Plus className="w-4 h-4 mr-2" />
-                                Novo Serviço
-                            </Button>
-                        </DialogTrigger>
-                        <DialogContent className="sm:max-w-[425px]">
-                            <DialogHeader>
-                                <DialogTitle>Criar Novo Serviço</DialogTitle>
-                            </DialogHeader>
-                            <div className="grid gap-4 py-4">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="service-name">
-                                        Nome do Serviço
-                                    </Label>
-                                    <Input
-                                        id="service-name"
-                                        value={newServiceName}
-                                        onChange={(e) =>
-                                            setNewServiceName(e.target.value)
-                                        }
-                                        placeholder="Ex: Botox facial"
-                                        onKeyDown={(e) => {
-                                            if (e.key === "Enter") {
-                                                handleCreateService();
+                    <div className="flex items-center space-x-4">
+                        {/* Barra de busca */}
+                        <div className="relative">
+                            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                            <Input
+                                placeholder="Buscar serviços..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="pl-10 w-64"
+                            />
+                        </div>
+
+                        {/* Controles de ordenação */}
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="outline" size="sm">
+                                    <ArrowUpDown className="w-4 h-4 mr-2" />
+                                    Ordenar
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem
+                                    onClick={() => handleSort("name")}
+                                    className="cursor-pointer"
+                                >
+                                    <div className="flex items-center justify-between w-full">
+                                        <span>Nome</span>
+                                        {sortBy === "name" &&
+                                            (sortOrder === "asc" ? (
+                                                <ArrowUp className="w-4 h-4" />
+                                            ) : (
+                                                <ArrowDown className="w-4 h-4" />
+                                            ))}
+                                    </div>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    onClick={() => handleSort("price")}
+                                    className="cursor-pointer"
+                                >
+                                    <div className="flex items-center justify-between w-full">
+                                        <span>Preço</span>
+                                        {sortBy === "price" &&
+                                            (sortOrder === "asc" ? (
+                                                <ArrowUp className="w-4 h-4" />
+                                            ) : (
+                                                <ArrowDown className="w-4 h-4" />
+                                            ))}
+                                    </div>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+
+                        <Dialog
+                            open={isNewServiceOpen}
+                            onOpenChange={setIsNewServiceOpen}
+                        >
+                            <DialogTrigger asChild>
+                                <Button>
+                                    <Plus className="w-4 h-4 mr-2" />
+                                    Novo Serviço
+                                </Button>
+                            </DialogTrigger>
+                            <DialogContent className="sm:max-w-[425px]">
+                                <DialogHeader>
+                                    <DialogTitle>
+                                        Criar Novo Serviço
+                                    </DialogTitle>
+                                </DialogHeader>
+                                <div className="grid gap-4 py-4">
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="service-name">
+                                            Nome do Serviço
+                                        </Label>
+                                        <Input
+                                            id="service-name"
+                                            value={newServiceName}
+                                            onChange={(e) =>
+                                                setNewServiceName(
+                                                    e.target.value
+                                                )
                                             }
-                                        }}
-                                    />
+                                            placeholder="Ex: Botox facial"
+                                        />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="service-price">
+                                            Preço (R$)
+                                        </Label>
+                                        <Input
+                                            id="service-price"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={newServicePrice}
+                                            onChange={(e) =>
+                                                setNewServicePrice(
+                                                    e.target.value
+                                                )
+                                            }
+                                            placeholder="0.00"
+                                            onKeyDown={(e) => {
+                                                if (e.key === "Enter") {
+                                                    handleCreateService();
+                                                }
+                                            }}
+                                        />
+                                    </div>
                                 </div>
-                            </div>
-                            <div className="flex justify-end space-x-2">
-                                <Button
-                                    variant="outline"
-                                    onClick={() => setIsNewServiceOpen(false)}
-                                >
-                                    Cancelar
-                                </Button>
-                                <Button
-                                    onClick={handleCreateService}
-                                    disabled={!newServiceName.trim()}
-                                >
-                                    Criar Serviço
-                                </Button>
-                            </div>
-                        </DialogContent>
-                    </Dialog>
+                                <div className="flex justify-end space-x-2">
+                                    <Button
+                                        variant="outline"
+                                        onClick={() =>
+                                            setIsNewServiceOpen(false)
+                                        }
+                                    >
+                                        Cancelar
+                                    </Button>
+                                    <Button
+                                        onClick={handleCreateService}
+                                        disabled={!newServiceName.trim()}
+                                    >
+                                        Criar Serviço
+                                    </Button>
+                                </div>
+                            </DialogContent>
+                        </Dialog>
+                    </div>
                 </div>
             </div>
 
             {/* Content */}
             <div className="flex-1 p-6">
-                {services.length === 0 ? (
+                {filteredServices.length === 0 ? (
                     <div className="h-full flex items-center justify-center">
                         <div className="text-center py-12">
                             <Briefcase className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
                             <h3 className="text-lg font-semibold mb-2">
-                                Nenhum serviço cadastrado
+                                {searchTerm
+                                    ? "Nenhum serviço encontrado"
+                                    : "Nenhum serviço cadastrado"}
                             </h3>
                             <p className="text-muted-foreground mb-4">
-                                Comece criando o primeiro serviço da sua clínica
+                                {searchTerm
+                                    ? `Não encontramos serviços com o termo "${searchTerm}"`
+                                    : "Comece criando o primeiro serviço da sua clínica"}
                             </p>
-                            <Button onClick={() => setIsNewServiceOpen(true)}>
-                                <Plus className="w-4 h-4 mr-2" />
-                                Criar Primeiro Serviço
-                            </Button>
+                            {!searchTerm && (
+                                <Button
+                                    onClick={() => setIsNewServiceOpen(true)}
+                                >
+                                    <Plus className="w-4 h-4 mr-2" />
+                                    Criar Primeiro Serviço
+                                </Button>
+                            )}
                         </div>
                     </div>
                 ) : (
@@ -284,7 +416,34 @@ export const ServicesManager = () => {
                             <TableHeader>
                                 <TableRow>
                                     <TableHead className="w-12"></TableHead>
-                                    <TableHead>Nome do Serviço</TableHead>
+                                    <TableHead
+                                        className="cursor-pointer hover:bg-muted/50"
+                                        onClick={() => handleSort("name")}
+                                    >
+                                        <div className="flex items-center space-x-2">
+                                            <span>Nome do Serviço</span>
+                                            {sortBy === "name" &&
+                                                (sortOrder === "asc" ? (
+                                                    <ArrowUp className="w-4 h-4" />
+                                                ) : (
+                                                    <ArrowDown className="w-4 h-4" />
+                                                ))}
+                                        </div>
+                                    </TableHead>
+                                    <TableHead
+                                        className="cursor-pointer hover:bg-muted/50"
+                                        onClick={() => handleSort("price")}
+                                    >
+                                        <div className="flex items-center space-x-2">
+                                            <span>Preço</span>
+                                            {sortBy === "price" &&
+                                                (sortOrder === "asc" ? (
+                                                    <ArrowUp className="w-4 h-4" />
+                                                ) : (
+                                                    <ArrowDown className="w-4 h-4" />
+                                                ))}
+                                        </div>
+                                    </TableHead>
                                     <TableHead className="text-right">
                                         Criado em
                                     </TableHead>
@@ -292,13 +451,20 @@ export const ServicesManager = () => {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {services.map((service) => (
+                                {filteredServices.map((service) => (
                                     <TableRow key={service.id}>
                                         <TableCell>
                                             <Briefcase className="w-5 h-5 text-primary" />
                                         </TableCell>
                                         <TableCell className="font-medium">
                                             {service.name}
+                                        </TableCell>
+                                        <TableCell>
+                                            <span className="text-green-600 font-medium">
+                                                R${" "}
+                                                {service.price?.toFixed(2) ||
+                                                    "0.00"}
+                                            </span>
                                         </TableCell>
                                         <TableCell className="text-right text-muted-foreground">
                                             {new Date(
@@ -375,6 +541,26 @@ export const ServicesManager = () => {
                                         })
                                     }
                                     placeholder="Ex: Botox facial"
+                                />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="edit-service-price">
+                                    Preço (R$)
+                                </Label>
+                                <Input
+                                    id="edit-service-price"
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    value={editingService.price || 0}
+                                    onChange={(e) =>
+                                        setEditingService({
+                                            ...editingService,
+                                            price:
+                                                parseFloat(e.target.value) || 0,
+                                        })
+                                    }
+                                    placeholder="0.00"
                                     onKeyDown={(e) => {
                                         if (e.key === "Enter") {
                                             handleUpdateService();
