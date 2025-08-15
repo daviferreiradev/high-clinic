@@ -22,3 +22,8 @@ scoop update supabase
 
 ## DOCKER
 docker network connect supabase_network_apmsbgwnnmbdzphrhmgf evolution_api
+
+
+## DEPLOY
+supabase db push
+supabase functions deploy

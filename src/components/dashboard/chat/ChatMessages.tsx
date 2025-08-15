@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,13 +10,18 @@ import {
     MoreVertical,
     Smile,
     Paperclip,
+    Zap,
 } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
 import { FileUploadModal } from "./FileUploadModal";
+import { QuickResponseModal } from "./QuickResponseModal";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { Database } from "@/types/database.types";
+
+type QuickResponse = Database["public"]["Tables"]["quick_responses"]["Row"];
 
 interface Contact {
     id: string;
@@ -53,11 +58,34 @@ export const ChatMessages = ({
     const { user } = useAuth();
     const [newMessage, setNewMessage] = useState("");
     const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+    const [showQuickResponseModal, setShowQuickResponseModal] = useState(false);
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [quickResponses, setQuickResponses] = useState<QuickResponse[]>([]);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const { toast } = useToast();
+
+    // Carregar respostas rápidas para os atalhos
+    const loadQuickResponses = useCallback(async () => {
+        if (!user?.id) return;
+        
+        try {
+            const { data, error } = await supabase
+                .from("quick_responses")
+                .select("*")
+                .eq("user_id", user.id);
+
+            if (error) throw error;
+            setQuickResponses(data || []);
+        } catch (error) {
+            console.error("Erro ao carregar respostas rápidas:", error);
+        }
+    }, [user?.id]);
+
+    useEffect(() => {
+        loadQuickResponses();
+    }, [loadQuickResponses]);
 
     useEffect(() => {
         scrollToBottom();
@@ -80,6 +108,45 @@ export const ChatMessages = ({
             e.preventDefault();
             handleSendMessage();
         }
+    };
+
+    // Função para processar atalhos de resposta rápida
+    const handleMessageChange = async (value: string) => {
+        // Verificar se a mensagem termina com um atalho de resposta rápida
+        const words = value.split(' ');
+        const lastWord = words[words.length - 1];
+        
+        if (lastWord.startsWith('/') && lastWord.length > 1) {
+            const shortcut = lastWord.substring(1); // Remove o "/"
+            const matchingResponse = quickResponses.find(r => r.shortcut === shortcut);
+            
+            if (matchingResponse) {
+                // Substituir o atalho pelo conteúdo da resposta rápida
+                const newText = words.slice(0, -1).join(' ');
+                const finalText = newText ? `${newText} ${matchingResponse.content}` : matchingResponse.content;
+                
+                setNewMessage(finalText);
+                
+                // Incrementar contador de uso
+                try {
+                    await supabase
+                        .from("quick_responses")
+                        .update({ usage_count: (matchingResponse.usage_count || 0) + 1 })
+                        .eq("id", matchingResponse.id);
+                } catch (error) {
+                    console.error("Erro ao atualizar contador:", error);
+                }
+                
+                return;
+            }
+        }
+        
+        setNewMessage(value);
+    };
+
+    const handleQuickResponseSelect = (content: string) => {
+        setNewMessage(newMessage + (newMessage ? ' ' : '') + content);
+        textareaRef.current?.focus();
     };
 
     const onEmojiClick = (emojiData: EmojiClickData) => {
@@ -415,9 +482,9 @@ export const ChatMessages = ({
                     <Textarea
                         ref={textareaRef}
                         value={newMessage}
-                        onChange={(e) => setNewMessage(e.target.value)}
+                        onChange={(e) => handleMessageChange(e.target.value)}
                         onKeyDown={handleKeyDown}
-                        placeholder="Digite sua mensagem..."
+                        placeholder="Digite sua mensagem ou /atalho para resposta rápida..."
                         className="min-h-[60px] max-h-[120px] resize-none"
                     />
 
@@ -445,6 +512,16 @@ export const ChatMessages = ({
                             >
                                 <Paperclip className="w-4 h-4" />
                             </Button>
+
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => setShowQuickResponseModal(true)}
+                                title="Respostas rápidas"
+                                className="h-8 w-8"
+                            >
+                                <Zap className="w-4 h-4" />
+                            </Button>
                         </div>
 
                         <Button
@@ -467,6 +544,13 @@ export const ChatMessages = ({
                     onSend={sendFileMessage}
                 />
             )}
+
+            {/* Quick Response Modal */}
+            <QuickResponseModal
+                open={showQuickResponseModal}
+                onClose={() => setShowQuickResponseModal(false)}
+                onSelectResponse={handleQuickResponseSelect}
+            />
         </>
     );
 };
