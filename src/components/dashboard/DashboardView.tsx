@@ -2,12 +2,13 @@ import { Button } from "@/components/ui/button";
 import { Filter, Calendar } from "lucide-react";
 import { KanbanBoard } from "./KanbanBoard";
 import { Contact } from "@/types/dashboard";
+import { memo } from "react";
 
 interface DashboardViewProps {
     onOpenChat?: (contact: Contact) => void;
 }
 
-export const DashboardView = ({ onOpenChat }: DashboardViewProps) => {
+export const DashboardView = memo(({ onOpenChat }: DashboardViewProps) => {
     return (
         <div className="flex flex-col h-full">
             {/* Header fixo */}
@@ -41,4 +42,4 @@ export const DashboardView = ({ onOpenChat }: DashboardViewProps) => {
             </div>
         </div>
     );
-};
+});

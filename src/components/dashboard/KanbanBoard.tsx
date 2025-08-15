@@ -1,21 +1,14 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { MessageSquare, MoreHorizontal } from "lucide-react";
-import { FaWhatsapp } from "react-icons/fa";
+import { MessageSquare } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { formatDistanceToNow } from "date-fns";
-import { ptBR } from "date-fns/locale";
-import { Separator } from "@/components/ui/separator";
 import { ChatModal } from "@/components/dashboard/chat/ChatModal";
 import { ContactModal } from "./ContactModal";
-import { ContactTagsManager } from "./ContactTagsManager";
-import { ColumnMenuActions } from "./ColumnMenuActions";
 import { AddColumnButton } from "./AddColumnButton";
+import { DraggableCard } from "./DraggableCard";
+import { SortableColumn } from "./SortableColumn";
 import { arrayMove } from "@/lib/array-utils";
 import {
     DndContext,
@@ -25,17 +18,13 @@ import {
     PointerSensor,
     useSensor,
     useSensors,
-    useDroppable,
     closestCenter,
 } from "@dnd-kit/core";
-import { Contact, Deal, PipelineColumn } from "@/types/dashboard";
+import { Contact, PipelineColumn } from "@/types/dashboard";
 import {
     SortableContext,
-    verticalListSortingStrategy,
     horizontalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 
 interface KanbanBoardProps {
     onOpenChat?: (contact: Contact) => void;
@@ -71,135 +60,110 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
     );
 
     const fetchPipelineData = useCallback(async () => {
+        if (!user?.id) return;
+
         try {
             setLoading(true);
 
             // Load contact positions from localStorage
             const savedPositions = localStorage.getItem(
-                `contactPositions_${user?.id}`
+                `contactPositions_${user.id}`
             );
             const loadedContactPositions = savedPositions
                 ? JSON.parse(savedPositions)
                 : {};
             setContactPositions(loadedContactPositions);
 
-            // Fetch pipeline columns
-            const { data: columnsData, error: columnsError } = await supabase
-                .from("pipeline_columns")
-                .select("*")
-                .eq("user_id", user?.id)
-                .order("position");
-
-            if (columnsError) {
-                console.error("Error fetching columns:", columnsError);
-                return;
-            }
-
-            // Remove deals fetching since we only want contacts
-            // Group deals by pipeline column - start with empty deals
-            const columnsWithDeals: PipelineColumn[] = (columnsData || []).map(
-                (column) => ({
-                    ...column,
-                    deals: [], // Start with empty deals, we'll add contacts
-                })
-            );
-
-            // Fetch all contacts for this user and distribute them based on saved positions
-            if (columnsWithDeals.length > 0) {
-                const firstColumn = columnsWithDeals[0];
-
-                // Fetch all contacts for this user
-                const { data: allContacts, error: contactsError } =
-                    await supabase
+            // Fetch pipeline columns and contacts in parallel
+            const [columnsResult, contactsResult, dealsResult] =
+                await Promise.all([
+                    supabase
+                        .from("pipeline_columns")
+                        .select("*")
+                        .eq("user_id", user.id)
+                        .order("position"),
+                    supabase
                         .from("contacts")
                         .select(
                             "id, name, whatsapp_number, profile_picture_url, email, notes, created_at"
                         )
-                        .eq("user_id", user?.id)
-                        .order("created_at", { ascending: false });
+                        .eq("user_id", user.id)
+                        .order("created_at", { ascending: false }),
+                    supabase
+                        .from("deals")
+                        .select("id, contact_id, value, status")
+                        .eq("user_id", user.id)
+                        .in("status", ["open", "won"]),
+                ]);
 
-                if (contactsError) {
-                    console.error("Error fetching contacts:", contactsError);
-                } else {
-                    console.log("All contacts for user:", user?.id);
-                }
+            if (columnsResult.error) {
+                console.error("Error fetching columns:", columnsResult.error);
+                return;
+            }
 
-                // Fetch all deals for this user to calculate totals
-                const { data: allDeals, error: dealsError } = await supabase
-                    .from("deals")
-                    .select("id, contact_id, value, status")
-                    .eq("user_id", user?.id)
-                    .in("status", ["open", "won"]); // Only count open and won deals
+            // Initialize columns with empty deals
+            const columnsWithDeals: PipelineColumn[] = (
+                columnsResult.data || []
+            ).map((column) => ({ ...column, deals: [], totalValue: 0 }));
 
-                if (dealsError) {
-                    console.error("Error fetching deals:", dealsError);
-                }
+            if (columnsWithDeals.length === 0) {
+                setColumns([]);
+                return;
+            }
 
+            const firstColumn = columnsWithDeals[0];
+
+            // Process contacts and deals
+            if (!contactsResult.error && contactsResult.data) {
                 // Calculate total deals value per contact
                 const contactDealsTotal: { [contactId: string]: number } = {};
-                if (allDeals) {
-                    allDeals.forEach((deal) => {
-                        if (!contactDealsTotal[deal.contact_id]) {
-                            contactDealsTotal[deal.contact_id] = 0;
-                        }
-                        contactDealsTotal[deal.contact_id] += deal.value || 0;
+                if (!dealsResult.error && dealsResult.data) {
+                    dealsResult.data.forEach((deal) => {
+                        contactDealsTotal[deal.contact_id] =
+                            (contactDealsTotal[deal.contact_id] || 0) +
+                            (deal.value || 0);
                     });
                 }
 
-                if (!contactsError && allContacts) {
-                    console.log("Found total contacts:", allContacts.length);
+                // Create contact cards and distribute them
+                contactsResult.data.forEach((contact) => {
+                    const savedColumnId = loadedContactPositions[contact.id];
+                    const targetColumnId = savedColumnId || firstColumn.id;
+                    const targetColumnIndex = columnsWithDeals.findIndex(
+                        (col) => col.id === targetColumnId
+                    );
+                    const actualColumnIndex =
+                        targetColumnIndex !== -1 ? targetColumnIndex : 0;
 
-                    // Create contact cards with deals total and distribute them based on saved positions
-                    allContacts.forEach((contact) => {
-                        const savedColumnId =
-                            loadedContactPositions[contact.id];
-                        const targetColumnId = savedColumnId || firstColumn.id; // Default to first column if no saved position
-
-                        const targetColumnIndex = columnsWithDeals.findIndex(
-                            (col) => col.id === targetColumnId
-                        );
-                        const actualColumnIndex =
-                            targetColumnIndex !== -1 ? targetColumnIndex : 0; // Fallback to first column
-
-                        // Add total deals value to contact
-                        const contactWithTotal = {
+                    const contactCard = {
+                        id: `contact-${contact.id}`,
+                        title: contact.name || "Contato sem nome",
+                        value: contactDealsTotal[contact.id] || 0,
+                        status: "open" as const,
+                        contact: {
                             ...contact,
                             totalDealsValue: contactDealsTotal[contact.id] || 0,
-                        };
+                        },
+                        created_at: contact.created_at,
+                        expected_close_date: null,
+                        notes: "",
+                        currency: "BRL",
+                        pipeline_column_id:
+                            columnsWithDeals[actualColumnIndex].id,
+                        deal_tags: [],
+                        isContact: true,
+                    };
 
-                        const contactCard = {
-                            id: `contact-${contact.id}`, // Prefix to distinguish from real deals
-                            title: contact.name || "Contato sem nome",
-                            value: contactDealsTotal[contact.id] || 0, // Set the deal total as the card value
-                            status: "open" as const,
-                            contact: contactWithTotal,
-                            created_at: contact.created_at,
-                            expected_close_date: null,
-                            notes: "",
-                            currency: "BRL",
-                            pipeline_column_id:
-                                columnsWithDeals[actualColumnIndex].id,
-                            deal_tags: [],
-                            isContact: true, // Flag to identify this is a contact card, not a deal
-                        };
+                    columnsWithDeals[actualColumnIndex].deals.push(contactCard);
+                });
 
-                        columnsWithDeals[actualColumnIndex].deals.push(
-                            contactCard
-                        );
-                    });
-
-                    // Calculate total value per column
-                    columnsWithDeals.forEach((column) => {
-                        column.totalValue = column.deals.reduce(
-                            (total, deal) => total + (deal.value || 0),
-                            0
-                        );
-                    });
-
-                    console.log(
-                        "Distributed contact cards across columns with financial data"
+                // Calculate total value per column
+                columnsWithDeals.forEach((column) => {
+                    column.totalValue = column.deals.reduce(
+                        (total, deal) => total + (deal.value || 0),
+                        0
                     );
-                }
+                });
             }
 
             setColumns(columnsWithDeals);
@@ -221,7 +185,7 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
         }
     }, [user, fetchPipelineData]);
 
-    // Realtime subscription for contacts
+    // Realtime subscription for contacts and messages
     useEffect(() => {
         if (!user?.id) return;
 
@@ -240,8 +204,83 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                 },
                 (payload) => {
                     console.log("New contact created:", payload);
-                    // Reload pipeline data to include the new contact in the first column
-                    fetchPipelineData();
+
+                    // Add the new contact to the first column without full reload
+                    const newContact = payload.new as Contact;
+                    const contactCard = {
+                        id: `contact-${newContact.id}`,
+                        title: newContact.name || "Contato sem nome",
+                        value: 0, // New contacts start with 0 value
+                        status: "open" as const,
+                        contact: { ...newContact, totalDealsValue: 0 },
+                        created_at: newContact.created_at,
+                        expected_close_date: null,
+                        notes: "",
+                        currency: "BRL",
+                        pipeline_column_id: columns[0]?.id || "",
+                        deal_tags: [],
+                        isContact: true,
+                    };
+
+                    setColumns((prevColumns) => {
+                        if (prevColumns.length === 0) return prevColumns;
+
+                        const updatedColumns = [...prevColumns];
+                        updatedColumns[0] = {
+                            ...updatedColumns[0],
+                            deals: [contactCard, ...updatedColumns[0].deals],
+                        };
+                        return updatedColumns;
+                    });
+
+                    // Update contact positions in localStorage
+                    if (columns[0]?.id) {
+                        const newContactPositions = {
+                            ...contactPositions,
+                            [newContact.id]: columns[0].id,
+                        };
+                        setContactPositions(newContactPositions);
+                        localStorage.setItem(
+                            `contactPositions_${user?.id}`,
+                            JSON.stringify(newContactPositions)
+                        );
+                    }
+                }
+            )
+            .on(
+                "postgres_changes",
+                {
+                    event: "UPDATE",
+                    schema: "public",
+                    table: "contacts",
+                    filter: `user_id=eq.${user.id}`,
+                },
+                (payload) => {
+                    console.log("Contact updated:", payload);
+
+                    // Update contact info in cards without full reload
+                    const updatedContact = payload.new as Contact;
+                    setColumns((prevColumns) =>
+                        prevColumns.map((column) => ({
+                            ...column,
+                            deals: column.deals.map((deal) =>
+                                deal.isContact &&
+                                deal.contact.id === updatedContact.id
+                                    ? {
+                                          ...deal,
+                                          contact: {
+                                              ...updatedContact,
+                                              totalDealsValue:
+                                                  deal.contact.totalDealsValue,
+                                          },
+                                          title:
+                                              updatedContact.name ||
+                                              "Contato sem nome",
+                                      }
+                                    : deal
+                            ),
+                        }))
+                    );
                 }
             )
             .subscribe((status) => {
@@ -261,8 +300,8 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                 },
                 (payload) => {
                     console.log("New message detected:", payload);
-                    // When a new message arrives, a new contact might be created
-                    fetchPipelineData();
+                    // Messages are already handled by contact creation,
+                    // so we don't need to do anything here for performance
                 }
             )
             .subscribe((status) => {
@@ -275,7 +314,7 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
             supabase.removeChannel(contactsChannel);
             supabase.removeChannel(messagesChannel);
         };
-    }, [user?.id, toast, fetchPipelineData]);
+    }, [user?.id, columns, contactPositions]);
 
     const handleDragStart = (event: DragStartEvent) => {
         setActiveId(event.active.id as string);
@@ -461,292 +500,43 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
         }
     };
 
-    const formatCurrency = (value: number) => {
-        return new Intl.NumberFormat("pt-BR", {
-            style: "currency",
-            currency: "BRL",
-        }).format(value);
-    };
+    // Memoized utility functions for better performance
+    const formatCurrency = useMemo(
+        () => (value: number) =>
+            new Intl.NumberFormat("pt-BR", {
+                style: "currency",
+                currency: "BRL",
+            }).format(value),
+        []
+    );
 
-    const formatWhatsAppNumber = (number: string) => {
-        // Remove country code and format as WhatsApp number
-        const cleaned = number.replace(/\D/g, "");
-        if (cleaned.length === 13 && cleaned.startsWith("55")) {
-            const formatted = cleaned.slice(2);
-            return `(${formatted.slice(0, 2)}) ${formatted.slice(
-                2,
-                7
-            )}-${formatted.slice(7)}`;
-        }
-        return number;
-    };
+    const getContactInitials = useMemo(
+        () => (name: string) => {
+            if (!name?.trim()) return "?";
+            return name
+                .split(" ")
+                .map((word) => word[0])
+                .join("")
+                .toUpperCase()
+                .slice(0, 2);
+        },
+        []
+    );
 
-    const getContactInitials = (name: string) => {
-        if (!name || name.trim() === "") return "?";
-        return name
-            .split(" ")
-            .map((word) => word[0])
-            .join("")
-            .toUpperCase()
-            .slice(0, 2);
-    };
-
-    // Draggable Card Component
-    const DraggableCard = ({ deal }: { deal: Deal }) => {
-        const {
-            attributes,
-            listeners,
-            setNodeRef,
-            transform,
-            transition,
-            isDragging,
-        } = useSortable({ id: deal.id });
-
-        const style = {
-            transform: CSS.Transform.toString(transform),
-            transition,
-            opacity: isDragging ? 0.5 : 1,
-        };
-
-        return (
-            <div ref={setNodeRef} style={style} {...attributes} {...listeners}>
-                <Card className="hover:shadow-md transition-shadow cursor-grab active:cursor-grabbing">
-                    <CardContent className="p-4">
-                        <div className="space-y-3">
-                            {/* Header - Contact or Deal */}
-                            <div className="flex items-start justify-between">
-                                <div className="flex items-center space-x-3">
-                                    <Avatar className="w-10 h-10">
-                                        <AvatarImage
-                                            src={
-                                                deal.contact
-                                                    .profile_picture_url ||
-                                                undefined
-                                            }
-                                        />
-                                        <AvatarFallback className="bg-secondary text-secondary-foreground text-sm">
-                                            {getContactInitials(
-                                                deal.contact.name
-                                            )}
-                                        </AvatarFallback>
-                                    </Avatar>
-                                    <div className="flex-1">
-                                        <h4 className="font-medium text-sm">
-                                            {deal.contact.name || "Sem nome"}
-                                        </h4>
-                                        <p className="text-xs text-muted-foreground">
-                                            {formatWhatsAppNumber(
-                                                deal.contact.whatsapp_number
-                                            )}
-                                        </p>
-                                        {/* Show total deals value for contact */}
-                                        {deal.contact.totalDealsValue !==
-                                            undefined &&
-                                            deal.contact.totalDealsValue >
-                                                0 && (
-                                                <p className="text-xs font-semibold text-green-600 mt-1">
-                                                    {formatCurrency(
-                                                        deal.contact
-                                                            .totalDealsValue
-                                                    )}
-                                                </p>
-                                            )}
-                                    </div>
-                                </div>
-                                <div className="flex items-center space-x-1">
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() =>
-                                            setSelectedContactForModal(
-                                                deal.contact
-                                            )
-                                        }
-                                    >
-                                        <MoreHorizontal className="w-4 h-4" />
-                                    </Button>
-                                </div>
-                            </div>
-
-                            {/* Content - Contact info */}
-                            <div>
-                                {!deal.isContact && (
-                                    <div className="flex items-center justify-between mb-2">
-                                        <span className="text-lg font-bold text-success">
-                                            {formatCurrency(deal.value)}
-                                        </span>
-                                    </div>
-                                )}
-
-                                {/* Tags - Always use ContactTagsManager since we only have contacts */}
-                                <div className="min-h-[24px]">
-                                    <ContactTagsManager
-                                        contactId={deal.contact.id}
-                                        maxTags={3}
-                                    />
-                                </div>
-                            </div>
-
-                            <Separator />
-
-                            {/* Footer - Actions */}
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center space-x-2">
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            onOpenChat?.(deal.contact);
-                                        }}
-                                        className="h-6 px-2 flex items-center"
-                                    >
-                                        <FaWhatsapp className="w-3 h-3" />
-                                        <span className="text-xs">Chat</span>
-                                    </Button>
-                                </div>
-                                <span className="text-xs text-muted-foreground">
-                                    {formatDistanceToNow(
-                                        new Date(deal.created_at),
-                                        {
-                                            addSuffix: true,
-                                            locale: ptBR,
-                                        }
-                                    )}
-                                </span>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
-        );
-    };
-
-    // Droppable Column Component (now sortable)
-    const SortableColumn = ({ column }: { column: PipelineColumn }) => {
-        const {
-            attributes,
-            listeners,
-            setNodeRef,
-            transform,
-            transition,
-            isDragging,
-        } = useSortable({ id: column.id });
-
-        const { setNodeRef: setDroppableRef, isOver } = useDroppable({
-            id: column.id,
-        });
-
-        const style = {
-            transform: CSS.Transform.toString(transform),
-            transition,
-            opacity: isDragging ? 0.5 : 1,
-        };
-
-        return (
-            <div
-                ref={(node) => {
-                    setNodeRef(node);
-                    setDroppableRef(node);
-                }}
-                style={style}
-                className={`flex-shrink-0 w-80 h-full flex flex-col transition-colors ${
-                    isOver ? "bg-primary/5" : ""
-                }`}
-            >
-                <div className="flex flex-col h-full space-y-4">
-                    {/* Column Header */}
-                    <div
-                        className="cursor-grab active:cursor-grabbing"
-                        {...attributes}
-                        {...listeners}
-                    >
-                        <div className="flex items-center justify-between mb-1">
-                            <div className="flex items-center space-x-2">
-                                <div
-                                    className="w-3 h-3 rounded-full"
-                                    style={{
-                                        backgroundColor: column.color,
-                                    }}
-                                />
-                                <h3 className="font-semibold text-lg">
-                                    {column.name}
-                                </h3>
-                                <Badge variant="secondary" className="text-xs">
-                                    {column.deals.length}
-                                </Badge>
-                            </div>
-                            <div onClick={(e) => e.stopPropagation()}>
-                                <ColumnMenuActions
-                                    column={column}
-                                    onColumnUpdated={fetchPipelineData}
-                                />
-                            </div>
-                        </div>
-                        {/* Show column total value below the title */}
-                        <div
-                            className={`text-sm font-medium ml-5 ${
-                                column.totalValue && column.totalValue > 0
-                                    ? "text-green-600"
-                                    : "text-gray-400"
-                            }`}
-                        >
-                            {formatCurrency(column.totalValue || 0)}
-                        </div>
-                    </div>
-
-                    {/* Column Content */}
-                    <div
-                        className={`space-y-3 flex-1 p-3 rounded-lg border-2 border-dashed transition-all overflow-y-auto ${
-                            isOver
-                                ? "border-primary bg-primary/10"
-                                : "border-transparent hover:border-muted-foreground/20"
-                        }`}
-                    >
-                        <SortableContext
-                            items={column.deals.map((deal) => deal.id)}
-                            strategy={verticalListSortingStrategy}
-                        >
-                            {column.deals.map((deal) => (
-                                <DraggableCard key={deal.id} deal={deal} />
-                            ))}
-                        </SortableContext>
-
-                        {/* Placeholder when column is empty */}
-                        {column.deals.length === 0 && (
-                            <Card
-                                className={`border-dashed border-2 transition-colors ${
-                                    isOver
-                                        ? "border-primary bg-primary/5"
-                                        : "border-muted-foreground/20"
-                                }`}
-                            >
-                                <CardContent className="p-4">
-                                    <div className="text-center text-muted-foreground py-8">
-                                        <MessageSquare className="w-6 h-6 mx-auto mb-2 opacity-50" />
-                                        <p className="text-sm">
-                                            {isOver
-                                                ? "Solte o card aqui"
-                                                : column.name === "Novo Lead" ||
-                                                  column.position === 0
-                                                ? "Nenhum contato/lead"
-                                                : "Nenhum deal nesta etapa"}
-                                        </p>
-                                        <p className="text-xs mt-1">
-                                            {column.name === "Novo Lead" ||
-                                            column.position === 0
-                                                ? "Contatos aparecerão aqui"
-                                                : "Arraste cards aqui"}
-                                        </p>
-                                    </div>
-                                </CardContent>
-                            </Card>
-                        )}
-                    </div>
-                </div>
-            </div>
-        );
-    };
+    const formatWhatsAppNumber = useMemo(
+        () => (number: string) => {
+            const cleaned = number.replace(/\D/g, "");
+            if (cleaned.length === 13 && cleaned.startsWith("55")) {
+                const formatted = cleaned.slice(2);
+                return `(${formatted.slice(0, 2)}) ${formatted.slice(
+                    2,
+                    7
+                )}-${formatted.slice(7)}`;
+            }
+            return number;
+        },
+        []
+    );
 
     if (loading) {
         return (
@@ -769,7 +559,7 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                     Seu pipeline está vazio
                 </h3>
                 <p className="text-muted-foreground mb-6">
-                    Conecte seu WhatsApp para começar a receber leads
+                    Conecte seu WhatsApp na tela de configurações para começar a receber leads
                     automaticamente.
                 </p>
             </div>
@@ -790,7 +580,18 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                 >
                     <div className="flex overflow-x-auto gap-6 h-full pb-4 custom-horizontal-scroll">
                         {columns.map((column) => (
-                            <SortableColumn key={column.id} column={column} />
+                            <SortableColumn
+                                key={column.id}
+                                column={column}
+                                onOpenChat={onOpenChat}
+                                onContactDetails={(contact) =>
+                                    setSelectedContactForModal(contact)
+                                }
+                                onColumnUpdated={fetchPipelineData}
+                                formatCurrency={formatCurrency}
+                                getContactInitials={getContactInitials}
+                                formatWhatsAppNumber={formatWhatsAppNumber}
+                            />
                         ))}
                         <AddColumnButton
                             onColumnAdded={fetchPipelineData}
@@ -845,7 +646,26 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                                         );
                                         if (deal) {
                                             return (
-                                                <DraggableCard deal={deal} />
+                                                <DraggableCard
+                                                    deal={deal}
+                                                    onOpenChat={onOpenChat}
+                                                    onContactDetails={(
+                                                        contact
+                                                    ) =>
+                                                        setSelectedContactForModal(
+                                                            contact
+                                                        )
+                                                    }
+                                                    formatCurrency={
+                                                        formatCurrency
+                                                    }
+                                                    getContactInitials={
+                                                        getContactInitials
+                                                    }
+                                                    formatWhatsAppNumber={
+                                                        formatWhatsAppNumber
+                                                    }
+                                                />
                                             );
                                         }
                                     }

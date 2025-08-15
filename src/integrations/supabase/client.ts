@@ -2,9 +2,12 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../../types/database.types';
 
-const SUPABASE_URL = 'https://apmsbgwnnmbdzphrhmgf.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFwbXNiZ3dubm1iZHpwaHJobWdmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTI3MDE2OTIsImV4cCI6MjA2ODI3NzY5Mn0.d5y3DyoWD3CB63J3ENaP_mfTuKH8P1qBWN7DixrMDLo';
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
+if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+  throw new Error('Supabase URL or Anon Key is not defined in environment variables.');
+}
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 

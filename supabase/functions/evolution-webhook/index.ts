@@ -1,5 +1,10 @@
+// @ts-expect-error - Deno provides URL imports at runtime
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+// @ts-expect-error - Deno provides URL imports at runtime
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+// Provide a minimal Deno type so VS Code/TS doesn't error in Node context
+declare const Deno: { env: { get: (key: string) => string | undefined } }
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -40,7 +45,7 @@ serve(async (req) => {
     console.log(`[${userId}] Request headers:`, JSON.stringify(Object.fromEntries(req.headers.entries()), null, 2))
 
     // Verificar headers de autenticação se configurado
-    const instanceName = req.headers.get('x-instance-name')
+    // const instanceName = req.headers.get('x-instance-name') // not used
     const webhookUserId = req.headers.get('x-user-id')
 
     if (webhookUserId && webhookUserId !== userId) {
@@ -60,8 +65,10 @@ serve(async (req) => {
       return new Response('User not found', { status: 404 })
     }
 
-    // Processar eventos com base no tipo
-    const { event, data } = body
+    // Processar eventos com base no tipo (normalizando nomes)
+    const rawEvent = body?.event || ''
+    const data = body?.data
+    const event = typeof rawEvent === 'string' ? rawEvent.toLowerCase().replace(/_/g, '.') : ''
 
     switch (event) {
       case 'connection.update':
@@ -73,11 +80,12 @@ serve(async (req) => {
         break
 
       case 'contacts.upsert':
-        await handleContactUpsert(userId, data)
+        // Simplificado: ignorar eventos de contatos para reduzir carga
+        console.log('Ignoring contacts.upsert event during connection flow')
         break
 
       default:
-        console.log('Unhandled event type:', event)
+        console.log('Unhandled event type:', rawEvent)
     }
 
     return new Response(JSON.stringify({ success: true }), {
@@ -92,30 +100,93 @@ serve(async (req) => {
   }
 })
 
-async function handleConnectionUpdate(userId: string, data: any) {
+// Tipos mínimos usados do payload de mensagens do Evolution/WhatsApp
+type WebhookMessage = {
+  key?: { remoteJid?: string; fromMe?: boolean; id?: string }
+  broadcast?: boolean
+  participant?: { pushName?: string; notify?: string; verifiedBizName?: string; profilePictureUrl?: string }
+  notify?: string
+  verifiedBizName?: string
+  pushName?: string
+  profilePictureUrl?: string
+  messageTimestamp?: string | number
+  message?: {
+    conversation?: string
+    extendedTextMessage?: { text?: string }
+    imageMessage?: { caption?: string; url?: string; mediaUrl?: string }
+    videoMessage?: { caption?: string; url?: string; mediaUrl?: string }
+    audioMessage?: { url?: string; mediaUrl?: string }
+    documentMessage?: { fileName?: string; url?: string; mediaUrl?: string }
+    contactMessage?: { displayName?: string }
+    locationMessage?: unknown
+    stickerMessage?: { url?: string; mediaUrl?: string }
+    reactionMessage?: { text?: string }
+  }
+}
+
+type ConnectionUpdatePayload = {
+  state?: string
+  instance?: { state?: string }
+  pushname?: string
+  pushName?: string
+  profileName?: string
+  id?: string
+  jid?: string
+  wid?: { user?: string }
+  wuid?: string
+  phone?: string | number
+  qrcode?: string
+}
+
+type WhatsAppSettingsUpdate = {
+  instance_status?: string | null
+  connection_status?: 'disconnected' | 'connecting' | 'connected'
+  is_connected?: boolean
+  last_sync?: string
+  qr_code?: string | null
+  qr_code_base64?: string | null
+  phone_number?: string | null
+  profile_name?: string | null
+}
+
+async function handleConnectionUpdate(userId: string, data: ConnectionUpdatePayload) {
   try {
     console.log('Connection update for user:', userId, data)
 
-    const state = data.state || data.instance?.state
+    const state = data?.state || data?.instance?.state
     const isConnected = state === 'open'
 
-    const updateData: any = {
+    const updateData: WhatsAppSettingsUpdate = {
       instance_status: state,
-      connection_status: isConnected ? 'connected' : state === 'connecting' ? 'connecting' : 'disconnected',
+      connection_status: 'disconnected',
       is_connected: isConnected,
       last_sync: new Date().toISOString()
     }
+    if (isConnected) {
+      updateData.connection_status = 'connected'
+    } else if (state === 'connecting') {
+      updateData.connection_status = 'connecting'
+    }
 
-    // Se desconectado, limpar QR code
-    if (!isConnected && state !== 'connecting') {
+    // Só limpar QR code se realmente desconectado (não apenas "connecting")
+    if (state === 'close' || state === 'disconnected') {
       updateData.qr_code = null
       updateData.qr_code_base64 = null
     }
 
-    // Se conectado, buscar informações do perfil
-    if (isConnected && data.pushname) {
-      updateData.phone_number = data.id?.split('@')[0] || data.jid?.split('@')[0]
-      updateData.profile_name = data.pushname
+    // Se conectado, extrair informações do perfil e limpar QR code
+    if (isConnected) {
+      updateData.qr_code = null
+      updateData.qr_code_base64 = null
+
+      const phoneNumber = (data?.wuid || data?.id || data?.jid)?.split?.('@')?.[0]
+        || data?.wid?.user
+        || (data?.phone ? String(data.phone) : undefined)
+
+      const profileName = data?.profileName || data?.pushname || data?.pushName
+
+      if (phoneNumber) updateData.phone_number = phoneNumber
+      if (profileName && String(profileName).trim() !== '') updateData.profile_name = String(profileName)
     }
 
     const { error } = await supabase
@@ -133,64 +204,84 @@ async function handleConnectionUpdate(userId: string, data: any) {
   }
 }
 
-async function handleMessageUpsert(userId: string, data: any) {
+async function handleMessageUpsert(userId: string, data: unknown) {
   try {
-    console.log('=== PROCESSING MESSAGE UPSERT ===')
-    console.log('User ID:', userId)
-    console.log('Data received:', JSON.stringify(data, null, 2))
+    console.log('Processing message upsert for user:', userId)
+    console.log('Full message data:', JSON.stringify(data, null, 2))
 
-    // No novo formato, os dados vêm diretamente no data, não em data.message como array
-    const message = data
+    const message = data as WebhookMessage
 
     if (!message || !message.key) {
-      console.log('❌ No message or key found in data')
+      console.log('No message or key found')
       return
     }
-
-    console.log('✅ Message found, processing...')
 
     // Pular mensagens de status, broadcast, etc
     if (message.key?.remoteJid?.includes('@status') ||
       message.key?.remoteJid?.includes('@broadcast') ||
       message.broadcast) {
-      console.log('⏭️ Skipping status/broadcast message')
+      console.log('Skipping status/broadcast message')
       return
     }
 
-    const whatsappNumber = extractPhoneNumber(message.key?.remoteJid)
-    console.log('📱 WhatsApp number extracted:', whatsappNumber)
+    const whatsappNumber = extractPhoneNumber(message.key?.remoteJid as string)
+    console.log('WhatsApp number:', whatsappNumber)
 
     if (!whatsappNumber) {
-      console.log('❌ No valid WhatsApp number found')
+      console.log('No valid WhatsApp number found')
       return
     }
 
     // Buscar ou criar contato
-    console.log('👤 Creating/finding contact for number:', whatsappNumber)
-    const contact = await findOrCreateContact(whatsappNumber, {
-      pushName: message.pushName,
-      isFromMe: message.key?.fromMe
-    }, userId)
+    console.log('Finding/creating contact for number:', whatsappNumber)
+
+    // Para mensagens enviadas pelo operador (fromMe: true), tentar obter dados do destinatário
+    // Para mensagens recebidas, usar dados do remetente
+    let contactDataToUse = {}
+
+    if (message.key?.fromMe) {
+      console.log('Message sent by operator - trying to get recipient data')
+
+      // Tentar extrair informações do destinatário da mensagem
+      const recipientData = {
+        // Às vezes os dados do destinatário vêm em campos específicos
+        pushName: message.participant?.pushName || message.participant?.notify || message.notify,
+        name: message.participant?.verifiedBizName || message.verifiedBizName,
+        profilePictureUrl: message.participant?.profilePictureUrl,
+        isFromMe: true
+      }
+
+      console.log('Recipient data found:', recipientData)
+      contactDataToUse = recipientData
+    } else {
+      console.log('Message received from contact - using sender data')
+      contactDataToUse = {
+        pushName: message.pushName,
+        name: message.verifiedBizName || message.pushName,
+        profilePictureUrl: message.profilePictureUrl,
+        isFromMe: false
+      }
+    }
+
+    const contact = await findOrCreateContact(whatsappNumber, contactDataToUse, userId)
 
     if (!contact) {
-      console.log('❌ Failed to create/find contact')
+      console.log('Failed to create/find contact')
       return
     }
 
-    console.log('✅ Contact found/created:', contact.name, '(ID:', contact.id + ')')
+    console.log('Contact found/created:', contact.name, '(ID:', contact.id + ')')
 
     // Extrair conteúdo da mensagem
-    console.log('📝 Extracting message content...')
     const messageData = extractMessageContent(message)
-    console.log('📝 Message content:', messageData)
+    console.log('Message content:', messageData)
 
     if (!messageData.content) {
-      console.log('❌ No message content found')
+      console.log('No message content found')
       return
     }
 
     // Verificar se a mensagem já existe
-    console.log('🔍 Checking if message already exists...')
     const { data: existingMessage } = await supabase
       .from('messages')
       .select('id')
@@ -199,12 +290,16 @@ async function handleMessageUpsert(userId: string, data: any) {
       .single()
 
     if (existingMessage) {
-      console.log('⚠️ Message already exists, skipping')
+      console.log('Message already exists, skipping')
       return
     }
 
     // Salvar nova mensagem
-    console.log('💾 Saving new message to database...')
+    const tsSec =
+      typeof message.messageTimestamp === 'number'
+        ? message.messageTimestamp
+        : parseInt(String(message.messageTimestamp ?? Math.floor(Date.now() / 1000)))
+
     const messageToSave = {
       user_id: userId,
       contact_id: contact.id,
@@ -213,44 +308,27 @@ async function handleMessageUpsert(userId: string, data: any) {
       message_type: messageData.type,
       media_url: messageData.mediaUrl,
       is_from_contact: !message.key?.fromMe,
-      timestamp: new Date(parseInt(message.messageTimestamp) * 1000).toISOString()
+      timestamp: new Date(tsSec * 1000).toISOString()
     }
-
-    console.log('💾 Message data to save:', messageToSave)
 
     const { error: messageError } = await supabase
       .from('messages')
       .insert(messageToSave)
 
     if (messageError) {
-      console.error('❌ Error saving message:', messageError)
+      console.error('Error saving message:', messageError)
     } else {
-      console.log('✅ Message saved successfully!')
-
-      // NOTE: We no longer automatically create deals for new contacts
-      // Deals must be created manually by the user through the dashboard
-      console.log('📋 Contact created/updated - deal creation is now manual')
+      console.log('Message saved successfully')
+      console.log('Message processing completed')
     }
-
-    console.log('=== MESSAGE PROCESSING COMPLETED ===')
   } catch (error) {
-    console.error('❌ Error handling message upsert:', error)
+    console.error('Error handling message upsert:', error)
   }
 }
 
-async function handleContactUpsert(userId: string, data: any) {
-  try {
-    if (!data.contacts || !Array.isArray(data.contacts)) return
-
-    for (const contactData of data.contacts) {
-      const whatsappNumber = extractPhoneNumber(contactData.id)
-      if (!whatsappNumber) continue
-
-      await findOrCreateContact(whatsappNumber, contactData, userId)
-    }
-  } catch (error) {
-    console.error('Error handling contact upsert:', error)
-  }
+async function handleContactUpsert(userId: string, _data: unknown) {
+  // Intencionalmente ignorado para simplificar a conexão e reduzir carga
+  console.log('contacts.upsert received for user:', userId, '- ignoring to simplify flow')
 }
 
 // Funções auxiliares
@@ -268,10 +346,10 @@ function extractPhoneNumber(jid: string): string | null {
   return number
 }
 
-function extractMessageContent(message: any): { content: string, type: string, mediaUrl?: string } {
+function extractMessageContent(message: WebhookMessage): { content: string, type: string, mediaUrl?: string } {
   let content = ''
   let type = 'text'
-  let mediaUrl = undefined
+  let mediaUrl: string | undefined = undefined
 
   // Processar diferentes tipos de mensagem
   if (message.message?.conversation) {
@@ -316,102 +394,122 @@ function extractMessageContent(message: any): { content: string, type: string, m
   return { content, type, mediaUrl }
 }
 
-async function findOrCreateContact(whatsappNumber: string, contactData: any, userId: string) {
+type MinimalContactData = { pushName?: string; name?: string; verifiedBizName?: string; isFromMe?: boolean; profilePictureUrl?: string };
+
+function pickPreferredName(data: MinimalContactData, whatsappNumber: string): string | null {
+  if (data.pushName && data.pushName.trim() !== '' && data.pushName !== whatsappNumber) return data.pushName
+  if (data.name && data.name.trim() !== '' && data.name !== whatsappNumber) return data.name
+  if (data.verifiedBizName && data.verifiedBizName.trim() !== '' && data.verifiedBizName !== whatsappNumber) return data.verifiedBizName
+  return null
+}
+
+function shouldUpdateExistingName(existingName: string | null, candidate: string | null, whatsappNumber: string): boolean {
+  if (!candidate) return false
+  if (!existingName) return true
+  const trimmed = existingName.trim()
+  return trimmed === '' || trimmed === whatsappNumber
+}
+
+function getCreateContactName(contactData: MinimalContactData, whatsappNumber: string): string {
+  const candidate = pickPreferredName(contactData, whatsappNumber)
+  return candidate || whatsappNumber
+}
+
+async function findOrCreateContact(whatsappNumber: string, contactData: MinimalContactData, userId: string) {
   try {
-    console.log('👤 === FINDING/CREATING CONTACT ===')
-    console.log('📱 WhatsApp number:', whatsappNumber)
-    console.log('📋 Contact data:', contactData)
-    console.log('👤 User ID:', userId)
+    console.log('Finding/creating contact for number:', whatsappNumber)
 
     // Buscar contato existente
-    const { data: existingContact, error: selectError } = await supabase
-      .from('contacts')
-      .select('*')
-      .eq('whatsapp_number', whatsappNumber)
-      .eq('user_id', userId)
-      .single()
-
-    if (selectError && selectError.code !== 'PGRST116') {
-      console.error('❌ Error checking existing contact:', selectError)
-      return null
-    }
+    const existingContact = await selectExistingContact(whatsappNumber, userId)
 
     if (existingContact) {
-      console.log('✅ Contact already exists:', existingContact.name, '(ID:', existingContact.id + ')')
-
-      // Atualizar informações se necessário
-      const updates: any = {
-        updated_at: new Date().toISOString()
-      }
-
-      // Atualizar nome apenas se não tiver ou se vier um nome melhor
-      if (contactData.pushName && (!existingContact.name || existingContact.name === whatsappNumber)) {
-        updates.name = contactData.pushName
-        console.log('📝 Updating contact name to:', contactData.pushName)
-      } else if (contactData.name && !existingContact.name) {
-        updates.name = contactData.name
-        console.log('📝 Setting contact name to:', contactData.name)
-      } else if (contactData.verifiedBizName) {
-        updates.name = contactData.verifiedBizName
-        console.log('📝 Setting contact business name to:', contactData.verifiedBizName)
-      }
-
-      // Atualizar foto se disponível
-      if (contactData.profilePictureUrl && contactData.profilePictureUrl !== existingContact.profile_picture_url) {
-        updates.profile_picture_url = contactData.profilePictureUrl
-        console.log('🖼️ Updating profile picture')
-      }
-
-      if (Object.keys(updates).length > 1) { // Mais que apenas updated_at
-        console.log('💾 Updating contact with new data')
-        const { data: updatedContact, error: updateError } = await supabase
-          .from('contacts')
-          .update(updates)
-          .eq('id', existingContact.id)
-          .select()
-          .single()
-
-        if (updateError) {
-          console.error('❌ Error updating contact:', updateError)
-          return existingContact
-        }
-
-        console.log('✅ Contact updated successfully')
-        return updatedContact
-      }
-
-      console.log('ℹ️ No updates needed for existing contact')
-      return existingContact
+      return await updateExistingContactIfNeeded(existingContact, contactData, whatsappNumber)
     } else {
-      console.log('➕ Creating new contact')
-
-      // Criar novo contato
-      const newContactData = {
-        user_id: userId,
-        whatsapp_number: whatsappNumber,
-        name: contactData.pushName || contactData.name || contactData.verifiedBizName || whatsappNumber,
-        profile_picture_url: contactData.profilePictureUrl,
-        notes: contactData.isFromMe ? 'Contato criado a partir de mensagem enviada' : 'Contato criado automaticamente via Evolution API'
-      }
-
-      console.log('📋 New contact data:', newContactData)
-
-      const { data: newContact, error: insertError } = await supabase
-        .from('contacts')
-        .insert(newContactData)
-        .select()
-        .single()
-
-      if (insertError) {
-        console.error('❌ Error creating contact:', insertError)
-        return null
-      }
-
-      console.log('✅ New contact created successfully:', newContact.name, '(ID:', newContact.id + ')')
-      return newContact
+      return await createContact(whatsappNumber, contactData, userId)
     }
   } catch (error) {
-    console.error('❌ Error in findOrCreateContact:', error)
+    console.error('Error in findOrCreateContact:', error)
     return null
   }
+}
+
+async function selectExistingContact(whatsappNumber: string, userId: string) {
+  const { data, error } = await supabase
+    .from('contacts')
+    .select('*')
+    .eq('whatsapp_number', whatsappNumber)
+    .eq('user_id', userId)
+    .single()
+
+  if (error && (error as { code?: string }).code !== 'PGRST116') {
+    console.error('Error checking existing contact:', error)
+    return null
+  }
+  return data ?? null
+}
+
+type ContactRow = { id: string; name: string | null }
+async function updateExistingContactIfNeeded(existingContact: ContactRow, contactData: MinimalContactData, whatsappNumber: string) {
+  console.log('Contact already exists:', existingContact.name)
+  const updates: Record<string, unknown> = { updated_at: new Date().toISOString() }
+
+  const candidate = pickPreferredName(contactData, whatsappNumber)
+  const canUpdateFromOutgoing = !!(contactData.isFromMe && candidate)
+  if (!contactData.isFromMe || canUpdateFromOutgoing) {
+    if (shouldUpdateExistingName(existingContact.name, candidate, whatsappNumber)) {
+      updates.name = candidate as string
+      console.log('Updating contact name to:', candidate)
+    }
+  } else {
+    console.log('Skipping contact data update for outgoing message without recipient data')
+  }
+
+  if (Object.keys(updates).length > 1) {
+    const { data: updatedContact, error: updateError } = await supabase
+      .from('contacts')
+      .update(updates)
+      .eq('id', existingContact.id)
+      .select()
+      .single()
+
+    if (updateError) {
+      console.error('Error updating contact:', updateError)
+      return existingContact
+    }
+
+    console.log('Contact updated successfully')
+    return updatedContact
+  }
+
+  console.log('No updates needed for existing contact')
+  return existingContact
+}
+
+async function createContact(whatsappNumber: string, contactData: MinimalContactData, userId: string) {
+  console.log('Creating new contact')
+  const contactName = getCreateContactName(contactData, whatsappNumber)
+  console.log('Using contact name:', contactName)
+
+  const newContactData = {
+    user_id: userId,
+    whatsapp_number: whatsappNumber,
+    name: contactName,
+    notes: contactData.isFromMe ? 'Contato criado a partir de mensagem enviada' : 'Contato criado automaticamente via Evolution API'
+  }
+
+  console.log('New contact data:', newContactData)
+
+  const { data: newContact, error: insertError } = await supabase
+    .from('contacts')
+    .insert(newContactData)
+    .select()
+    .single()
+
+  if (insertError) {
+    console.error('Error creating contact:', insertError)
+    return null
+  }
+
+  console.log('New contact created successfully:', newContact.name)
+  return newContact
 }
