@@ -58,8 +58,9 @@ export const ResetPasswordForm = () => {
                 // A validação do token inválido ou expirado acontece aqui,
                 // no momento do envio, que é o correto.
                 toast({
-                    title: "Erro ao redefinir senha",
-                    description: "Este link de recuperação pode ser inválido, expirado ou já ter sido utilizado. Por favor, solicite um novo.",
+                    title: "Erro ao redefinir senha (DEBUG)",
+                    // Altere a linha abaixo para mostrar o erro real:
+                    description: error.message,
                     variant: "destructive",
                 });
             } else {
@@ -119,9 +120,7 @@ export const ResetPasswordForm = () => {
                                     <Input
                                         id="password"
                                         type={
-                                            showPassword
-                                                ? "text"
-                                                : "password"
+                                            showPassword ? "text" : "password"
                                         }
                                         placeholder="Digite sua nova senha"
                                         value={password}
@@ -164,9 +163,7 @@ export const ResetPasswordForm = () => {
                                         placeholder="Confirme sua nova senha"
                                         value={confirmPassword}
                                         onChange={(e) =>
-                                            setConfirmPassword(
-                                                e.target.value
-                                            )
+                                            setConfirmPassword(e.target.value)
                                         }
                                         required
                                         minLength={6}

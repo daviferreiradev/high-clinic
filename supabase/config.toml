@@ -1,17 +1,14 @@
+# Usar Node para build do Vite
+[phases.build]
+nixPkgs = ["nodejs", "npm", "nginx"]
+cmds = [
+  "npm install",
+  "npm run build",
+  # copia o nginx.conf customizado para o lugar certo
+  "mkdir -p /etc/nginx/conf.d",
+  "cp nginx.conf /etc/nginx/conf.d/default.conf"
+]
 
-# This file is used to configure your Supabase project.
-# It contains your project ID and a list of functions.
-# Learn more: https://supabase.com/docs/guides/functions/config
-project_id = "apmsbgwnnmbdzphrhmgf"
-
-[functions.evolution-instance]
-verify_jwt = false
-
-[functions.evolution-send]
-verify_jwt = false
-
-[functions.evolution-webhook]
-verify_jwt = false
-
-[functions.get-evolution-config]
-verify_jwt = false
+# Comando de inicialização
+[start]
+cmd = "nginx -g 'daemon off;'"
