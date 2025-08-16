@@ -17,6 +17,8 @@ export const AuthForm = () => {
     const [loading, setLoading] = useState(false);
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [showForgotPassword, setShowForgotPassword] = useState(false);
+    const [resetLoading, setResetLoading] = useState(false);
     const { toast } = useToast();
 
     const handleSignIn = async (e: React.FormEvent) => {
@@ -59,6 +61,51 @@ export const AuthForm = () => {
             });
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleForgotPassword = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!email) {
+            toast({
+                title: "Email obrigatório",
+                description:
+                    "Por favor, digite seu email para recuperar a senha.",
+                variant: "destructive",
+            });
+            return;
+        }
+
+        setResetLoading(true);
+
+        try {
+            const { error } = await supabase.auth.resetPasswordForEmail(email, {
+                redirectTo: `${window.location.origin}/reset-password`,
+            });
+
+            if (error) {
+                toast({
+                    title: "Erro ao enviar email",
+                    description: error.message,
+                    variant: "destructive",
+                });
+            } else {
+                toast({
+                    title: "Email enviado!",
+                    description:
+                        "Verifique sua caixa de entrada e siga as instruções para redefinir sua senha.",
+                });
+                setShowForgotPassword(false);
+            }
+        } catch (error) {
+            console.error("Error sending reset email:", error);
+            toast({
+                title: "Erro inesperado",
+                description: "Ocorreu um erro inesperado. Tente novamente.",
+                variant: "destructive",
+            });
+        } finally {
+            setResetLoading(false);
         }
     };
 
@@ -106,53 +153,115 @@ export const AuthForm = () => {
                 <Card className="w-full max-w-md mx-auto shadow-elevated">
                     <CardHeader className="space-y-1">
                         <CardTitle className="text-2xl text-center">
-                            Acesse sua conta
+                            {showForgotPassword
+                                ? "Recuperar Senha"
+                                : "Acesse sua conta"}
                         </CardTitle>
                         <CardDescription className="text-center">
-                            Faça login para acessar o sistema
+                            {showForgotPassword
+                                ? "Digite seu email para receber as instruções de recuperação"
+                                : "Faça login para acessar o sistema"}
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <form onSubmit={handleSignIn} className="space-y-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="email">Email</Label>
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    placeholder="seu@email.com"
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    required
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="password">Senha</Label>
-                                <Input
-                                    id="password"
-                                    type="password"
-                                    placeholder="Sua senha"
-                                    value={password}
-                                    onChange={(e) =>
-                                        setPassword(e.target.value)
-                                    }
-                                    required
-                                />
-                            </div>
-                            <Button
-                                type="submit"
-                                className="w-full"
-                                disabled={loading}
+                        {showForgotPassword ? (
+                            <form
+                                onSubmit={handleForgotPassword}
+                                className="space-y-4"
                             >
-                                {loading ? (
-                                    <>
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        Entrando...
-                                    </>
-                                ) : (
-                                    "Entrar"
-                                )}
-                            </Button>
-                        </form>
+                                <div className="space-y-2">
+                                    <Label htmlFor="reset-email">Email</Label>
+                                    <Input
+                                        id="reset-email"
+                                        type="email"
+                                        placeholder="seu@email.com"
+                                        value={email}
+                                        onChange={(e) =>
+                                            setEmail(e.target.value)
+                                        }
+                                        required
+                                    />
+                                </div>
+                                <div className="flex flex-col space-y-2">
+                                    <Button
+                                        type="submit"
+                                        className="w-full"
+                                        disabled={resetLoading}
+                                    >
+                                        {resetLoading ? (
+                                            <>
+                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                Enviando...
+                                            </>
+                                        ) : (
+                                            "Enviar email de recuperação"
+                                        )}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        onClick={() =>
+                                            setShowForgotPassword(false)
+                                        }
+                                        className="w-full"
+                                    >
+                                        Voltar ao login
+                                    </Button>
+                                </div>
+                            </form>
+                        ) : (
+                            <form onSubmit={handleSignIn} className="space-y-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="email">Email</Label>
+                                    <Input
+                                        id="email"
+                                        type="email"
+                                        placeholder="seu@email.com"
+                                        value={email}
+                                        onChange={(e) =>
+                                            setEmail(e.target.value)
+                                        }
+                                        required
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="password">Senha</Label>
+                                    <Input
+                                        id="password"
+                                        type="password"
+                                        placeholder="Sua senha"
+                                        value={password}
+                                        onChange={(e) =>
+                                            setPassword(e.target.value)
+                                        }
+                                        required
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setShowForgotPassword(true)
+                                        }
+                                        className="text-sm text-primary hover:text-primary/80 hover:underline self-start"
+                                    >
+                                        Esqueci a senha
+                                    </button>
+                                </div>
+                                <Button
+                                    type="submit"
+                                    className="w-full"
+                                    disabled={loading}
+                                >
+                                    {loading ? (
+                                        <>
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            Entrando...
+                                        </>
+                                    ) : (
+                                        "Entrar"
+                                    )}
+                                </Button>
+                            </form>
+                        )}
                     </CardContent>
                 </Card>
             </div>

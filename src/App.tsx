@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/components/auth/AuthProvider";
 import { AuthForm } from "@/components/auth/AuthForm";
+import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Loader2 } from "lucide-react";
 import NotFound from "./pages/NotFound";
@@ -32,6 +33,7 @@ const AppContent = () => {
         <Routes>
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
             <Route path="/admin" element={<AdminPage />} />
+            <Route path="/reset-password" element={<ResetPasswordForm />} />
             {user ? (
                 <>
                     <Route path="/" element={<DashboardLayout />} />
