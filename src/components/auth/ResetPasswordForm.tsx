@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -20,59 +20,11 @@ export const ResetPasswordForm = () => {
     const [confirmPassword, setConfirmPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-    const [validToken, setValidToken] = useState(false);
     const { toast } = useToast();
     const navigate = useNavigate();
 
-    // Verificar se existe um token de recuperação na URL
-    useEffect(() => {
-        const checkRecoverySession = async () => {
-            try {
-                // O Supabase já deve ter processado o token de recuperação
-                // Vamos verificar se há uma sessão ativa
-                const {
-                    data: { session },
-                    error,
-                } = await supabase.auth.getSession();
-
-                if (error) {
-                    console.error("Error getting session:", error);
-                    toast({
-                        title: "Erro de sessão",
-                        description:
-                            "Não foi possível verificar a sessão de recuperação.",
-                        variant: "destructive",
-                    });
-                    navigate("/");
-                    return;
-                }
-
-                if (!session) {
-                    toast({
-                        title: "Sessão inválida",
-                        description:
-                            "Este link de recuperação é inválido ou expirou.",
-                        variant: "destructive",
-                    });
-                    navigate("/");
-                    return;
-                }
-
-                setValidToken(true);
-            } catch (error) {
-                console.error("Error checking recovery session:", error);
-                toast({
-                    title: "Erro inesperado",
-                    description:
-                        "Ocorreu um erro ao verificar o link de recuperação.",
-                    variant: "destructive",
-                });
-                navigate("/");
-            }
-        };
-
-        checkRecoverySession();
-    }, [navigate, toast]);
+    // O bloco useEffect foi removido para evitar a "race condition"
+    // que causava o erro de sessão inválida prematuramente.
 
     const handleResetPassword = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -103,9 +55,11 @@ export const ResetPasswordForm = () => {
             });
 
             if (error) {
+                // A validação do token inválido ou expirado acontece aqui,
+                // no momento do envio, que é o correto.
                 toast({
                     title: "Erro ao redefinir senha",
-                    description: error.message,
+                    description: "Este link de recuperação pode ser inválido, expirado ou já ter sido utilizado. Por favor, solicite um novo.",
                     variant: "destructive",
                 });
             } else {
@@ -154,125 +108,115 @@ export const ResetPasswordForm = () => {
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        {validToken ? (
-                            <form
-                                onSubmit={handleResetPassword}
-                                className="space-y-4"
-                            >
-                                <div className="space-y-2">
-                                    <Label htmlFor="password">Nova Senha</Label>
-                                    <div className="relative">
-                                        <Input
-                                            id="password"
-                                            type={
-                                                showPassword
-                                                    ? "text"
-                                                    : "password"
-                                            }
-                                            placeholder="Digite sua nova senha"
-                                            value={password}
-                                            onChange={(e) =>
-                                                setPassword(e.target.value)
-                                            }
-                                            required
-                                            minLength={6}
-                                        />
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                                            onClick={() =>
-                                                setShowPassword(!showPassword)
-                                            }
-                                        >
-                                            {showPassword ? (
-                                                <EyeOff className="h-4 w-4" />
-                                            ) : (
-                                                <Eye className="h-4 w-4" />
-                                            )}
-                                        </Button>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-2">
-                                    <Label htmlFor="confirmPassword">
-                                        Confirmar Nova Senha
-                                    </Label>
-                                    <div className="relative">
-                                        <Input
-                                            id="confirmPassword"
-                                            type={
-                                                showConfirmPassword
-                                                    ? "text"
-                                                    : "password"
-                                            }
-                                            placeholder="Confirme sua nova senha"
-                                            value={confirmPassword}
-                                            onChange={(e) =>
-                                                setConfirmPassword(
-                                                    e.target.value
-                                                )
-                                            }
-                                            required
-                                            minLength={6}
-                                        />
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                                            onClick={() =>
-                                                setShowConfirmPassword(
-                                                    !showConfirmPassword
-                                                )
-                                            }
-                                        >
-                                            {showConfirmPassword ? (
-                                                <EyeOff className="h-4 w-4" />
-                                            ) : (
-                                                <Eye className="h-4 w-4" />
-                                            )}
-                                        </Button>
-                                    </div>
-                                </div>
-
-                                <div className="flex flex-col space-y-2">
-                                    <Button
-                                        type="submit"
-                                        className="w-full"
-                                        disabled={loading}
-                                    >
-                                        {loading ? (
-                                            <>
-                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                Redefinindo...
-                                            </>
-                                        ) : (
-                                            "Redefinir Senha"
-                                        )}
-                                    </Button>
-
+                        {/* O formulário agora é renderizado diretamente, sem a verificação de 'validToken' */}
+                        <form
+                            onSubmit={handleResetPassword}
+                            className="space-y-4"
+                        >
+                            <div className="space-y-2">
+                                <Label htmlFor="password">Nova Senha</Label>
+                                <div className="relative">
+                                    <Input
+                                        id="password"
+                                        type={
+                                            showPassword
+                                                ? "text"
+                                                : "password"
+                                        }
+                                        placeholder="Digite sua nova senha"
+                                        value={password}
+                                        onChange={(e) =>
+                                            setPassword(e.target.value)
+                                        }
+                                        required
+                                        minLength={6}
+                                    />
                                     <Button
                                         type="button"
                                         variant="ghost"
-                                        onClick={() => navigate("/")}
-                                        className="w-full"
+                                        size="sm"
+                                        className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                                        onClick={() =>
+                                            setShowPassword(!showPassword)
+                                        }
                                     >
-                                        Cancelar
+                                        {showPassword ? (
+                                            <EyeOff className="h-4 w-4" />
+                                        ) : (
+                                            <Eye className="h-4 w-4" />
+                                        )}
                                     </Button>
                                 </div>
-                            </form>
-                        ) : (
-                            <div className="flex items-center justify-center py-12">
-                                <div className="text-center">
-                                    <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4 text-primary" />
-                                    <p className="text-muted-foreground">
-                                        Verificando link de recuperação...
-                                    </p>
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label htmlFor="confirmPassword">
+                                    Confirmar Nova Senha
+                                </Label>
+                                <div className="relative">
+                                    <Input
+                                        id="confirmPassword"
+                                        type={
+                                            showConfirmPassword
+                                                ? "text"
+                                                : "password"
+                                        }
+                                        placeholder="Confirme sua nova senha"
+                                        value={confirmPassword}
+                                        onChange={(e) =>
+                                            setConfirmPassword(
+                                                e.target.value
+                                            )
+                                        }
+                                        required
+                                        minLength={6}
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                                        onClick={() =>
+                                            setShowConfirmPassword(
+                                                !showConfirmPassword
+                                            )
+                                        }
+                                    >
+                                        {showConfirmPassword ? (
+                                            <EyeOff className="h-4 w-4" />
+                                        ) : (
+                                            <Eye className="h-4 w-4" />
+                                        )}
+                                    </Button>
                                 </div>
                             </div>
-                        )}
+
+                            <div className="flex flex-col space-y-2">
+                                <Button
+                                    type="submit"
+                                    className="w-full"
+                                    disabled={loading}
+                                >
+                                    {loading ? (
+                                        <>
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            Redefinindo...
+                                        </>
+                                    ) : (
+                                        "Redefinir Senha"
+                                    )}
+                                </Button>
+
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    onClick={() => navigate("/")}
+                                    className="w-full"
+                                >
+                                    Cancelar
+                                </Button>
+                            </div>
+                        </form>
                     </CardContent>
                 </Card>
             </div>
