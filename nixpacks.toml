@@ -1,6 +1,9 @@
+# nixpacks.toml
+
 # Fase de build: instala dependências, builda o app e copia o Nginx
 [phases.build]
-nixPkgs = ["nodejs_18", "npm", "nginx"]
+# CORREÇÃO: Remova "npm" da lista, pois ele já vem com o nodejs_18
+nixPkgs = ["nodejs_18", "nginx"]
 cmds = [
   "npm install",
   "npm run build",
