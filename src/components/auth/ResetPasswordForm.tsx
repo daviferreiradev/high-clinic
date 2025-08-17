@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,8 @@ import { Loader2, Eye, EyeOff } from "lucide-react";
 
 export const ResetPasswordForm = () => {
     const [loading, setLoading] = useState(false);
+    const [initializing, setInitializing] = useState(true);
+    const [canReset, setCanReset] = useState(false);
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
@@ -23,8 +25,93 @@ export const ResetPasswordForm = () => {
     const { toast } = useToast();
     const navigate = useNavigate();
 
-    // O bloco useEffect foi removido para evitar a "race condition"
-    // que causava o erro de sessão inválida prematuramente.
+    // Utilitário para extrair parâmetros tanto do hash (#) quanto da query (?).
+    const urlParams = useMemo(() => {
+        const url = new URL(window.location.href);
+        const searchParams = url.searchParams;
+        const hash = url.hash.startsWith("#") ? url.hash.substring(1) : url.hash;
+        const hashParams = new URLSearchParams(hash);
+        const get = (key: string) => searchParams.get(key) || hashParams.get(key);
+        return {
+            type: get("type"),
+            access_token: get("access_token"),
+            refresh_token: get("refresh_token"),
+            token_hash: get("token_hash"),
+            code: get("code"), // compatibilidade futura
+        } as Record<string, string | null>;
+    }, []);
+
+    // Limpa o URL após processar os parâmetros sensíveis.
+    const cleanSensitiveParamsFromUrl = () => {
+        try {
+            const url = new URL(window.location.href);
+            url.hash = ""; // remove fragmento com tokens
+            ["access_token", "refresh_token", "token_hash", "type", "code"].forEach((k) => {
+                url.searchParams.delete(k);
+            });
+            window.history.replaceState({}, document.title, url.toString());
+        } catch {
+            // ignore URL cleanup failures
+        }
+    };
+
+    // Inicializa a sessão de recuperação de senha de forma resiliente.
+    useEffect(() => {
+        let unsub: (() => void) | null = null;
+
+        const init = async () => {
+            // 1) Se vier token_hash na URL, use verifyOtp para abrir a sessão de recovery.
+            if (urlParams.token_hash && (urlParams.type === "recovery" || !urlParams.type)) {
+                const { error } = await supabase.auth.verifyOtp({
+                    type: "recovery",
+                    token_hash: urlParams.token_hash,
+                });
+                if (error) {
+                    toast({
+                        title: "Link inválido ou expirado",
+                        description: error.message,
+                        variant: "destructive",
+                    });
+                    setInitializing(false);
+                    cleanSensitiveParamsFromUrl();
+                    return;
+                }
+                // verifyOtp bem-sucedido cria sessão de recuperação
+                setCanReset(true);
+                setInitializing(false);
+                cleanSensitiveParamsFromUrl();
+                return;
+            }
+
+            // 2) Caso padrão: links com #access_token&type=recovery.
+            //    O supabase-js detecta automaticamente via detectSessionInUrl (padrão: true)
+            //    e dispara onAuthStateChange com PASSWORD_RECOVERY.
+            const { data: subData } = supabase.auth.onAuthStateChange((event) => {
+                if (event === "PASSWORD_RECOVERY") {
+                    setCanReset(true);
+                    setInitializing(false);
+                    cleanSensitiveParamsFromUrl();
+                }
+            });
+            unsub = () => subData.subscription.unsubscribe();
+
+            // 3) Fallback: se já existir sessão ativa, permitimos o reset.
+            const { data } = await supabase.auth.getSession();
+            if (data.session) {
+                setCanReset(true);
+                setInitializing(false);
+                cleanSensitiveParamsFromUrl();
+            } else {
+                setInitializing(false);
+            }
+        };
+
+        init();
+
+        return () => {
+            if (typeof unsub === "function") unsub();
+        };
+    }, [toast, urlParams.token_hash, urlParams.type]);
 
     const handleResetPassword = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -50,6 +137,37 @@ export const ResetPasswordForm = () => {
         setLoading(true);
 
         try {
+            // Garante que temos uma sessão válida (recovery ou já logada)
+            let { data: sessionData } = await supabase.auth.getSession();
+            if (!sessionData.session && urlParams.token_hash) {
+                // Tenta novamente verificar o token_hash justo antes do update
+                const { error: verifyErr } = await supabase.auth.verifyOtp({
+                    type: "recovery",
+                    token_hash: urlParams.token_hash,
+                });
+                if (verifyErr) {
+                    toast({
+                        title: "Falha ao validar o link",
+                        description: verifyErr.message,
+                        variant: "destructive",
+                    });
+                    setLoading(false);
+                    return;
+                }
+                sessionData = (await supabase.auth.getSession()).data;
+            }
+
+            if (!sessionData.session) {
+                toast({
+                    title: "Sessão inválida",
+                    description:
+                        "Não foi possível validar seu link de recuperação. Abra o link do e-mail novamente e tente de novo.",
+                    variant: "destructive",
+                });
+                setLoading(false);
+                return;
+            }
+
             const { error } = await supabase.auth.updateUser({
                 password: password,
             });
@@ -58,8 +176,7 @@ export const ResetPasswordForm = () => {
                 // A validação do token inválido ou expirado acontece aqui,
                 // no momento do envio, que é o correto.
                 toast({
-                    title: "Erro ao redefinir senha (DEBUG)",
-                    // Altere a linha abaixo para mostrar o erro real:
+                    title: "Erro ao redefinir senha",
                     description: error.message,
                     variant: "destructive",
                 });
@@ -100,16 +217,20 @@ export const ResetPasswordForm = () => {
                 </div>
 
                 <Card className="shadow-elevated">
-                    <CardHeader className="space-y-1">
+            <CardHeader className="space-y-1">
                         <CardTitle className="text-2xl text-center">
                             Nova Senha
                         </CardTitle>
                         <CardDescription className="text-center">
-                            Digite sua nova senha para acessar o sistema
+                {initializing
+                ? "Verificando link de recuperação..."
+                : canReset
+                ? "Digite sua nova senha para acessar o sistema"
+                : "Não foi possível validar o link. Reabra o link do e-mail."}
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        {/* O formulário agora é renderizado diretamente, sem a verificação de 'validToken' */}
+            {/* Renderiza o formulário apenas quando a sessão de recovery está pronta */}
                         <form
                             onSubmit={handleResetPassword}
                             className="space-y-4"
@@ -192,7 +313,7 @@ export const ResetPasswordForm = () => {
                                 <Button
                                     type="submit"
                                     className="w-full"
-                                    disabled={loading}
+                                    disabled={loading || initializing || !canReset}
                                 >
                                     {loading ? (
                                         <>
