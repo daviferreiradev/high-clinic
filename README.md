@@ -27,3 +27,8 @@ docker network connect supabase_network_apmsbgwnnmbdzphrhmgf evolution_api
 ## DEPLOY
 supabase db push
 supabase functions deploy
+
+
+## FORÇAR REMOÇÃO CONTAINER DOCKER LOCAL
+docker ps -a
+docker rm -f $(docker ps -a -q --filter "name=apmsbgwnnmbdzphrhmgf")

@@ -50,16 +50,3 @@ $$ language plpgsql;
 create trigger update_quick_responses_updated_at 
     before update on public.quick_responses
     for each row execute function public.update_updated_at_column();
-
--- Insert some example quick responses for demonstration
-insert into public.quick_responses (name, shortcut, content, user_id) values
-('Boas-vindas', 'ola', 'Olá! 👋 Seja bem-vindo(a) à nossa clínica. Como posso ajudá-lo(a) hoje?', 
- (select id from auth.users limit 1)),
-('Agendamento', 'agendar', 'Para agendar uma consulta, preciso de algumas informações. Qual seria o melhor dia e horário para você?', 
- (select id from auth.users limit 1)),
-('Preços', 'precos', 'Nossos procedimentos têm preços que variam conforme a complexidade. Você gostaria de saber sobre qual tratamento específico?', 
- (select id from auth.users limit 1)),
-('Horário de Funcionamento', 'horario', 'Funcionamos de segunda a sexta das 8h às 18h, e aos sábados das 8h às 12h. Domingo fechado.', 
- (select id from auth.users limit 1)),
-('Localização', 'endereco', 'Estamos localizados na Rua das Flores, 123 - Centro. Temos estacionamento próprio disponível.', 
- (select id from auth.users limit 1));
