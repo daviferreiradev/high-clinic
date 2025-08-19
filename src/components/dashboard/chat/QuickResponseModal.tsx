@@ -194,8 +194,8 @@ export const QuickResponseModal = ({
                         )}
                     </ScrollArea>
 
-                    <div className="text-xs text-muted-foreground text-center py-2 border-t">
-                        💡 Dica: Digite /{`{atalho}`} no chat para usar uma resposta rápida
+                    <div className="text-xs text-muted-foreground text-center border-t pt-5">
+                        💡 <b>Dica:</b> Digite /{`{atalho}`} no chat para usar uma resposta rápida
                     </div>
                 </div>
             </DialogContent>

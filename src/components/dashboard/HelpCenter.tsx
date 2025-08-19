@@ -13,7 +13,6 @@ export const HelpCenter = () => {
                     >
                         suporte@highclinic.com
                     </a>
-                    .
                 </p>
             </div>
         </div>

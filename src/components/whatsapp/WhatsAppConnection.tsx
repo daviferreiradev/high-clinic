@@ -66,9 +66,18 @@ export const WhatsAppConnection = ({
 
     const updateConnectionStatus = useCallback(
         (data: WhatsAppSettingsRow) => {
+            console.log("Updating connection status:", data);
+
             const newStatus = data.is_connected
                 ? "connected"
                 : data.connection_status || "disconnected";
+
+            console.log(
+                "New status:",
+                newStatus,
+                "is_connected:",
+                data.is_connected
+            );
             setConnectionStatus(newStatus);
 
             // Só atualizar QR code se:
@@ -88,13 +97,19 @@ export const WhatsAppConnection = ({
                 });
                 // Limpar possíveis erros quando conectar
                 setError(null);
+                // Show success toast when connection is established
+                toast({
+                    title: "WhatsApp Conectado!",
+                    description:
+                        "Sua conta está pronta para enviar e receber mensagens.",
+                });
             } else {
                 setProfileInfo(null);
             }
 
             onConnectionChange?.(data.is_connected);
         },
-        [onConnectionChange]
+        [onConnectionChange, toast]
     );
 
     const checkConnectionStatus = useCallback(async () => {
@@ -129,6 +144,7 @@ export const WhatsAppConnection = ({
 
     useEffect(() => {
         if (user) {
+            // Check initial connection status
             checkConnectionStatus();
 
             // Configurar subscription para atualizações em tempo real
@@ -143,21 +159,53 @@ export const WhatsAppConnection = ({
                         filter: `user_id=eq.${user.id}`,
                     },
                     (payload) => {
-                        console.log("WhatsApp status update:", payload.new);
-                        if (payload.new) {
-                            updateConnectionStatus(
-                                payload.new as WhatsAppSettingsRow
-                            );
+                        console.log(
+                            "WhatsApp status update received:",
+                            payload
+                        );
+
+                        // Handle both INSERT and UPDATE events
+                        if (
+                            payload.eventType === "INSERT" ||
+                            payload.eventType === "UPDATE"
+                        ) {
+                            if (payload.new) {
+                                updateConnectionStatus(
+                                    payload.new as WhatsAppSettingsRow
+                                );
+                            }
+                        } else if (payload.eventType === "DELETE") {
+                            // Handle DELETE event
+                            setConnectionStatus("disconnected");
+                            setQrCode(null);
+                            setProfileInfo(null);
+                            onConnectionChange?.(false);
                         }
                     }
                 )
-                .subscribe();
+                .subscribe((status) => {
+                    console.log("Realtime subscription status:", status);
+
+                    if (status !== "SUBSCRIBED") {
+                        console.error(
+                            "Realtime subscription not active:",
+                            status
+                        );
+                        // TODO: Implement fallback polling if needed
+                    }
+                });
 
             return () => {
+                console.log("Cleaning up realtime subscription");
                 supabase.removeChannel(subscription);
             };
         }
-    }, [user, checkConnectionStatus, updateConnectionStatus]);
+    }, [
+        user,
+        checkConnectionStatus,
+        updateConnectionStatus,
+        onConnectionChange,
+    ]);
 
     // updateConnectionStatus and checkConnectionStatus defined above
 
@@ -201,7 +249,7 @@ export const WhatsAppConnection = ({
 
                     // Tentar buscar QR code após um delay
                     setTimeout(() => {
-                        if (!qrCode && connectionStatus === "connecting") {
+                        if (connectionStatus === "connecting" && !qrCode) {
                             refreshQRCode();
                         }
                     }, 3000);

@@ -14,7 +14,7 @@ export const SettingsView = () => {
                     Configurações
                 </h1>
                 <p className="text-muted-foreground">
-                    Gerencie as configurações do seu sistema.
+                    Gerencie as configurações do seu sistema
                 </p>
             </div>
 
