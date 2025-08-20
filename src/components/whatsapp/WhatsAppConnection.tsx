@@ -97,19 +97,13 @@ export const WhatsAppConnection = ({
                 });
                 // Limpar possíveis erros quando conectar
                 setError(null);
-                // Show success toast when connection is established
-                toast({
-                    title: "WhatsApp Conectado!",
-                    description:
-                        "Sua conta está pronta para enviar e receber mensagens.",
-                });
             } else {
                 setProfileInfo(null);
             }
 
             onConnectionChange?.(data.is_connected);
         },
-        [onConnectionChange, toast]
+        [onConnectionChange]
     );
 
     const checkConnectionStatus = useCallback(async () => {
@@ -338,7 +332,7 @@ export const WhatsAppConnection = ({
                 {
                     body: {
                         user_id: user.id,
-                        action: "delete_instance",
+                        action: "logout_instance",
                     },
                 }
             );
@@ -348,7 +342,7 @@ export const WhatsAppConnection = ({
             toast({
                 title: "Desconectado!",
                 description:
-                    "WhatsApp foi desconectado e todos os dados foram removidos.",
+                    "WhatsApp foi desconectado. Seus contatos e mensagens permanecem salvos.",
             });
         } catch (err) {
             const error = err as Error;
@@ -639,26 +633,28 @@ export const WhatsAppConnection = ({
                             Desconectar WhatsApp
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                            Esta ação irá remover <strong>TODOS</strong> os
-                            dados relacionados ao WhatsApp em nosso sistema,
-                            incluindo:
+                            Esta ação irá encerrar a conexão do seu WhatsApp com
+                            o sistema, fazendo logout da instância atual.
                             <br />
                             <br />
-                            • Configurações de conexão
+                            <strong>O que será desconectado:</strong>
                             <br />
-                            • Todos os contatos salvos
+                            • Sessão ativa do WhatsApp
                             <br />
-                            • Histórico de mensagens
-                            <br />
-                            • Instância do WhatsApp
+                            • Capacidade de enviar e receber mensagens
                             <br />
                             <br />
-                            <strong>Importante:</strong> As conversas no seu
-                            WhatsApp permanecerão intactas. Apenas os dados em
-                            nosso sistema serão removidos.
+                            <strong>O que permanecerá salvo:</strong>
+                            <br />
+                            • Todos os seus contatos
+                            <br />
+                            • Histórico completo de mensagens
+                            <br />
+                            • Configurações do sistema
                             <br />
                             <br />
-                            Esta ação não pode ser desfeita.
+                            Você pode reconectar a qualquer momento escaneando
+                            um novo QR Code.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -667,7 +663,7 @@ export const WhatsAppConnection = ({
                             onClick={disconnect}
                             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                         >
-                            Sim, desconectar e remover tudo
+                            Sim, desconectar
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

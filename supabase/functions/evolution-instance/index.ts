@@ -27,7 +27,6 @@ interface WhatsAppSettings {
   connection_status: string
 }
 
-// INÚTIL
 function getEvolutionConfig(): EvolutionConfig {
   const api_url = Deno.env.get('EVOLUTION_API_URL')
   const global_api_key = Deno.env.get('EVOLUTION_API_KEY')
@@ -78,16 +77,42 @@ serve(async (req) => {
         )
       }
 
-      // Buscar ou criar configurações do WhatsApp para o usuário
+      // Buscar configurações do usuário e dados do perfil para usar nome da clínica
       let { data: settings, error: settingsError } = await supabase
         .from('whatsapp_settings')
         .select('*')
         .eq('user_id', user_id)
         .single()
 
+      // Buscar dados do perfil para obter nome da clínica
+      const { data: profileData, error: profileError } = await supabase
+        .from('profiles')
+        .select('clinic_name')
+        .eq('user_id', user_id)
+        .single()
+
+      if (profileError) {
+        console.error('Error fetching profile:', profileError)
+        return new Response(
+          JSON.stringify({ error: 'Profile not found', details: profileError }),
+          { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
+
+      // Criar nome da instância baseado no nome da clínica
+      const sanitizedClinicName = profileData.clinic_name
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '') // Remove acentos
+        .replace(/[^a-z0-9]/g, '_') // Replace caracteres especiais com _
+        .replace(/_+/g, '_') // Remove múltiplos _ consecutivos
+        .replace(/^_|_$/g, '') // Remove _ do início e fim
+        .substring(0, 30) // Limita o tamanho
+      
+      const instanceName = `${sanitizedClinicName}_${user_id.substring(0, 8)}`
+
       // Se não existe configuração, criar nova
       if (settingsError && settingsError.code === 'PGRST116') {
-        const instanceName = `instance_${user_id.replace(/-/g, '_')}`
         const { data: newSettings, error: createError } = await supabase
           .from('whatsapp_settings')
           .insert({
@@ -109,10 +134,8 @@ serve(async (req) => {
         }
         settings = newSettings
       }
-      // Se existe configuração mas sem nome de instância (após delete), gerar novo nome
+      // Se existe configuração mas sem nome de instância (após logout), gerar novo nome
       else if (settings && !settings.evolution_instance_name && action === 'create_instance') {
-        const instanceName = `instance_${user_id.replace(/-/g, '_')}`
-
         // Atualizar a linha existente com o novo nome da instância
         const { data: updatedSettings, error: updateError } = await supabase
           .from('whatsapp_settings')
@@ -142,12 +165,8 @@ serve(async (req) => {
           return await createInstance(settings, evolutionConfig)
         case 'get_qrcode':
           return await getQRCode(settings, evolutionConfig)
-        case 'get_status':
-          return await getInstanceStatus(settings, evolutionConfig)
-        case 'delete_instance':
-          return await deleteInstance(settings, evolutionConfig)
-        case 'restart_instance':
-          return await restartInstance(settings, evolutionConfig)
+        case 'logout_instance':
+          return await logoutInstance(settings, evolutionConfig)
         default:
           return new Response(
             JSON.stringify({ error: 'Invalid action' }),
@@ -172,8 +191,6 @@ serve(async (req) => {
 async function createInstance(settings: WhatsAppSettings, config: EvolutionConfig) {
   try {
     console.log('Creating Evolution API instance:', settings.evolution_instance_name)
-    console.log('API URL:', config.api_url)
-    console.log('API Key available:', !!config.global_api_key)
 
     // Verificar se a instância já existe
     const checkResponse = await fetch(
@@ -218,8 +235,6 @@ async function createInstance(settings: WhatsAppSettings, config: EvolutionConfi
       syncFullHistory: false
     }
 
-    console.log('Request body:', JSON.stringify(requestBody, null, 2))
-
     const response = await fetch(`${config.api_url}/instance/create`, {
       method: 'POST',
       headers: {
@@ -229,41 +244,29 @@ async function createInstance(settings: WhatsAppSettings, config: EvolutionConfi
       body: JSON.stringify(requestBody)
     })
 
-    const responseText = await response.text()
-    console.log('Evolution API response:', responseText)
-
     if (!response.ok) {
-      throw new Error(`Evolution API error: ${responseText}`)
+      const errorText = await response.text()
+      throw new Error(`Evolution API error: ${errorText}`)
     }
 
-    const data = JSON.parse(responseText)
-    console.log('Parsed Evolution API response:', JSON.stringify(data, null, 2))
+    const data = await response.json()
 
     // Atualizar banco de dados com informações da instância
-    const { error: updateError } = await supabase
+    await supabase
       .from('whatsapp_settings')
       .update({
         evolution_instance_token: data.hash || data.instance?.token,
         connection_status: 'connecting',
-        instance_status: 'created',
         last_sync: new Date().toISOString()
       })
       .eq('user_id', settings.user_id)
 
-    if (updateError) {
-      console.error('Error updating settings:', updateError)
-    }
-
-    // Buscar QR Code imediatamente
-    console.log('Attempting to fetch QR code...')
-    let qrResponse: { qrcode: string; code: string } | null = null
-
+    // Tentar buscar QR Code imediatamente
+    let qrResponse: { qrcode: string } | null = null
     try {
       qrResponse = await getQRCodeData(settings, config)
-      console.log('QR code fetched successfully')
     } catch (qrError) {
-      console.error('Failed to get QR code immediately:', qrError)
-      // Não falhar, apenas loggar o erro
+      console.log('QR code not ready yet, will be available shortly')
     }
 
     return new Response(JSON.stringify({
@@ -287,7 +290,7 @@ async function createInstance(settings: WhatsAppSettings, config: EvolutionConfi
 }
 
 async function getQRCodeData(settings: WhatsAppSettings, config: EvolutionConfig) {
-  const maxAttempts = 5 // Reduzido de 10 para 5
+  const maxAttempts = 5
   let attempt = 0
 
   while (attempt < maxAttempts) {
@@ -304,47 +307,35 @@ async function getQRCodeData(settings: WhatsAppSettings, config: EvolutionConfig
         }
       )
 
-      console.log(`QR fetch response status: ${response.status}`)
-
       if (response.ok) {
         const data = await response.json()
-        console.log('QR response data received')
 
         // Diferentes estruturas de resposta que a Evolution API pode retornar
         let qrcode: string | null = null
-        let code: string | null = null
 
         if (data.base64) {
           qrcode = data.base64
-          code = data.code || 'qr_code'
         } else if (data.qrcode?.base64) {
           qrcode = data.qrcode.base64
-          code = data.qrcode.code || 'qr_code'
         } else if (data.qr) {
           qrcode = data.qr
-          code = data.code || 'qr_code'
         }
 
         if (qrcode) {
           console.log('QR code found successfully')
-          return { qrcode, code: code || 'qr_code' }
-        } else {
-          console.log('QR code not ready yet, retrying...')
+          return { qrcode }
         }
-      } else {
-        const errorText = await response.text()
-        console.log(`QR fetch failed with status ${response.status}: ${errorText}`)
       }
 
       attempt++
       if (attempt < maxAttempts) {
-        await new Promise(resolve => setTimeout(resolve, 1500)) // Reduzido de 2000 para 1500ms
+        await new Promise(resolve => setTimeout(resolve, 2000))
       }
     } catch (error) {
       console.error(`Attempt ${attempt + 1} failed:`, error)
       attempt++
       if (attempt < maxAttempts) {
-        await new Promise(resolve => setTimeout(resolve, 1500))
+        await new Promise(resolve => setTimeout(resolve, 2000))
       }
     }
   }
@@ -359,23 +350,17 @@ async function getQRCode(settings: WhatsAppSettings, config: EvolutionConfig) {
     const data = await getQRCodeData(settings, config)
 
     // Atualizar banco de dados com QR code
-    const { error: updateError } = await supabase
+    await supabase
       .from('whatsapp_settings')
       .update({
-        qr_code: data.code,
         qr_code_base64: data.qrcode,
         last_sync: new Date().toISOString()
       })
       .eq('user_id', settings.user_id)
 
-    if (updateError) {
-      console.error('Error updating QR code:', updateError)
-    }
-
     return new Response(JSON.stringify({
       success: true,
-      qrcode: data.qrcode,
-      code: data.code
+      qrcode: data.qrcode
     }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     })
@@ -391,145 +376,14 @@ async function getQRCode(settings: WhatsAppSettings, config: EvolutionConfig) {
   }
 }
 
-async function getInstanceStatus(settings: WhatsAppSettings, config: EvolutionConfig) {
+async function logoutInstance(settings: WhatsAppSettings, config: EvolutionConfig) {
   try {
-    console.log('Getting status for instance:', settings.evolution_instance_name)
+    console.log('Logging out from instance:', settings.evolution_instance_name)
 
-    const response = await fetch(
-      `${config.api_url}/instance/connectionState/${settings.evolution_instance_name}`,
-      {
-        method: 'GET',
-        headers: {
-          'apikey': config.global_api_key
-        }
-      }
-    )
-
-    const responseText = await response.text()
-    console.log('Instance status response:', responseText)
-
-    if (!response.ok) {
-      throw new Error(`Evolution API error: ${responseText}`)
-    }
-
-    const data = JSON.parse(responseText)
-
-    // Verificar se está conectado
-    const isConnected = data.state === 'open' || data.instance?.state === 'open'
-
-    // Se conectado, buscar informações do perfil
-    let profileData = null
-    if (isConnected) {
-      try {
-        const profileResponse = await fetch(
-          `${config.api_url}/instance/profileStatus/${settings.evolution_instance_name}`,
-          {
-            method: 'GET',
-            headers: {
-              'apikey': config.global_api_key
-            }
-          }
-        )
-
-        if (profileResponse.ok) {
-          profileData = await profileResponse.json()
-        }
-      } catch (error) {
-        console.error('Error fetching profile:', error)
-      }
-    }
-
-    // Atualizar banco de dados com status
-    const updateData: any = {
-      instance_status: data.state || data.instance?.state,
-      connection_status: isConnected ? 'connected' : 'disconnected',
-      is_connected: isConnected,
-      last_sync: new Date().toISOString()
-    }
-
-    if (profileData) {
-      updateData.phone_number = profileData.wuid?.split('@')[0]
-      updateData.profile_name = profileData.name || profileData.pushname
-      updateData.profile_picture_url = profileData.profilePictureUrl
-    }
-
-    const { error: updateError } = await supabase
-      .from('whatsapp_settings')
-      .update(updateData)
-      .eq('user_id', settings.user_id)
-
-    if (updateError) {
-      console.error('Error updating status:', updateError)
-    }
-
-    return new Response(JSON.stringify({
-      success: true,
-      state: data.state || data.instance?.state,
-      isConnected: isConnected,
-      profile: profileData
-    }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-    })
-  } catch (error) {
-    console.error('Error getting status:', error)
-    return new Response(JSON.stringify({
-      error: 'Failed to get status',
-      details: error.message
-    }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-    })
-  }
-}
-
-async function deleteInstance(settings: WhatsAppSettings, config: EvolutionConfig) {
-  try {
-    console.log('Deleting instance and all WhatsApp data for user:', settings.user_id)
-
-    // PRIMEIRO: Deletar todas as mensagens do usuário
-    console.log('Deleting all messages...')
-    const { error: messagesError } = await supabase
-      .from('messages')
-      .delete()
-      .eq('user_id', settings.user_id)
-
-    if (messagesError) {
-      console.error('Error deleting messages:', messagesError)
-    } else {
-      console.log('All messages deleted successfully')
-    }
-
-    // SEGUNDO: Deletar todos os contatos do usuário
-    console.log('Deleting all contacts...')
-    const { error: contactsError } = await supabase
-      .from('contacts')
-      .delete()
-      .eq('user_id', settings.user_id)
-
-    if (contactsError) {
-      console.error('Error deleting contacts:', contactsError)
-    } else {
-      console.log('All contacts deleted successfully')
-    }
-
-    // TERCEIRO: Deletar as configurações do WhatsApp
-    console.log('Deleting WhatsApp settings...')
-    const { error: settingsError } = await supabase
-      .from('whatsapp_settings')
-      .delete()
-      .eq('user_id', settings.user_id)
-
-    if (settingsError) {
-      console.error('Error deleting WhatsApp settings:', settingsError)
-    } else {
-      console.log('WhatsApp settings deleted successfully')
-    }
-
-    // QUARTO: Tentar deletar da Evolution API (se existir instância)
+    // Fazer logout na Evolution API
     if (settings.evolution_instance_name) {
       try {
-        console.log('Attempting logout from Evolution API...')
-        await fetch(
+        const response = await fetch(
           `${config.api_url}/instance/logout/${settings.evolution_instance_name}`,
           {
             method: 'DELETE',
@@ -539,92 +393,49 @@ async function deleteInstance(settings: WhatsAppSettings, config: EvolutionConfi
           }
         )
 
-        // Aguardar um pouco antes de deletar
-        await new Promise(resolve => setTimeout(resolve, 1000))
-
-        console.log('Attempting to delete instance from Evolution API...')
-        const response = await fetch(
-          `${config.api_url}/instance/delete/${settings.evolution_instance_name}`,
-          {
-            method: 'DELETE',
-            headers: {
-              'apikey': config.global_api_key
-            }
-          }
-        )
-
         if (response.ok) {
-          console.log('Instance deleted successfully from Evolution API')
+          console.log('Logout successful from Evolution API')
         } else {
-          const errorText = await response.text()
-          console.log('Evolution API delete warning:', errorText)
+          console.log('Evolution API logout warning:', await response.text())
         }
       } catch (apiError) {
-        console.error('Error calling Evolution API (non-critical):', apiError)
-        // Não falhar - os dados já foram deletados
+        console.error('Error calling Evolution API logout:', apiError)
       }
     }
 
+    // Atualizar status no banco de dados
+    const { error: updateError } = await supabase
+      .from('whatsapp_settings')
+      .update({
+        is_connected: false,
+        connection_status: 'disconnected',
+        qr_code_base64: null,
+        phone_number: null,
+        profile_name: null,
+        profile_picture_url: null,
+        evolution_instance_name: null, // Limpar nome da instância para permitir nova criação
+        last_sync: new Date().toISOString()
+      })
+      .eq('user_id', settings.user_id)
+
+    if (updateError) {
+      console.error('Error updating WhatsApp settings:', updateError)
+      throw new Error('Failed to update connection status')
+    }
+
+    console.log('WhatsApp disconnected successfully')
+    
     return new Response(JSON.stringify({
       success: true,
-      message: 'All WhatsApp data deleted successfully'
+      message: 'WhatsApp disconnected successfully'
     }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     })
   } catch (error) {
-    console.error('Error in deleteInstance:', error)
-
-    // Mesmo se houver erro, tentar fazer limpeza básica
-    try {
-      console.log('Fallback: attempting to delete WhatsApp settings...')
-      await supabase
-        .from('whatsapp_settings')
-        .delete()
-        .eq('user_id', settings.user_id)
-    } catch (resetError) {
-      console.error('Error in fallback cleanup:', resetError)
-    }
-
+    console.error('Error in logoutInstance:', error)
     return new Response(JSON.stringify({
       success: false,
-      error: 'Partial deletion completed',
-      message: 'Some data may have been deleted, but operation failed'
-    }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-    })
-  }
-}
-
-async function restartInstance(settings: WhatsAppSettings, config: EvolutionConfig) {
-  try {
-    console.log('Restarting instance:', settings.evolution_instance_name)
-
-    const response = await fetch(
-      `${config.api_url}/instance/restart/${settings.evolution_instance_name}`,
-      {
-        method: 'PUT',
-        headers: {
-          'apikey': config.global_api_key
-        }
-      }
-    )
-
-    if (!response.ok) {
-      const error = await response.text()
-      throw new Error(`Failed to restart instance: ${error}`)
-    }
-
-    return new Response(JSON.stringify({
-      success: true,
-      message: 'Instance restarted successfully'
-    }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-    })
-  } catch (error) {
-    console.error('Error restarting instance:', error)
-    return new Response(JSON.stringify({
-      error: 'Failed to restart instance',
+      error: 'Failed to disconnect WhatsApp',
       details: error.message
     }), {
       status: 500,
