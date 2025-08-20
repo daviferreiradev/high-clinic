@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -73,6 +74,7 @@ interface ChatViewProps {
 export const ChatView = ({ initialContact }: ChatViewProps) => {
     const { user } = useAuth();
     const { toast } = useToast();
+    const location = useLocation();
     const [contacts, setContacts] = useState<Contact[]>([]);
     const [selectedContact, setSelectedContact] = useState<Contact | null>(
         null
@@ -178,12 +180,15 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
         }
     }, [user, loadContacts, loadServices]);
 
-    // Definir contato inicial quando fornecido
+    // Definir contato inicial quando fornecido via props ou navigation state
     useEffect(() => {
-        if (initialContact) {
-            setSelectedContact(initialContact);
+        const contactFromNavigation = location.state?.initialContact;
+        const contactToSelect = initialContact || contactFromNavigation;
+
+        if (contactToSelect) {
+            setSelectedContact(contactToSelect);
         }
-    }, [initialContact]);
+    }, [initialContact, location.state]);
 
     // Configurar subscription para novos contatos
     useEffect(() => {

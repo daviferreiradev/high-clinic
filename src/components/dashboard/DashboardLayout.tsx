@@ -24,7 +24,7 @@ import { DashboardView } from "./DashboardView";
 import { ContactsManager } from "./ContactsManager";
 import { TagsManager } from "./TagsManager";
 import { QuickResponsesManager } from "./QuickResponsesManager";
-import { ServicesManager } from "./ServicesManagerSimple";
+import { ServicesManager } from "./ServicesManager";
 import { AnalyticsView } from "./AnalyticsView";
 import { SettingsView } from "./SettingsView";
 import { HelpCenter } from "./HelpCenter";
@@ -91,11 +91,42 @@ export const DashboardLayout = () => {
         setShowOnboarding(false);
     };
 
-    const handleOpenChat = (contact: Contact) => {
+    const handleOpenChat = (
+        contactOrWhatsappNumber: Contact | string,
+        dealId?: string
+    ) => {
+        let contact: Contact;
+
+        if (typeof contactOrWhatsappNumber === "string") {
+            // Se recebemos um whatsapp_number, precisamos encontrar o contato
+            // Por enquanto, vamos criar um contato temporário para manter compatibilidade
+            contact = {
+                id: contactOrWhatsappNumber,
+                name: contactOrWhatsappNumber,
+                whatsapp_number: contactOrWhatsappNumber,
+                email: null,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                user_id: "",
+                notes: null,
+                profile_picture_url: null,
+            };
+        } else {
+            // Recebemos um objeto Contact (vindo do DraggableCard)
+            contact = contactOrWhatsappNumber;
+        }
+
         setSelectedChatContact(contact);
         setActiveTab("chat");
-        // Atualizar URL com parâmetros do chat
-        navigate(`/?view=chat&contact=${contact.id}`, { replace: true });
+
+        // Atualizar URL com parâmetros do chat, incluindo dealId se fornecido
+        const params = new URLSearchParams();
+        params.set("view", "chat");
+        params.set("contact", contact.id);
+        if (dealId) {
+            params.set("dealId", dealId);
+        }
+        navigate(`/?${params.toString()}`, { replace: true });
     };
 
     // Limpar contato selecionado quando sair da aba de chat
@@ -128,7 +159,7 @@ export const DashboardLayout = () => {
             case "chat":
                 return <ChatView initialContact={selectedChatContact} />;
             case "contacts":
-                return <ContactsManager />;
+                return <ContactsManager onOpenChat={handleOpenChat} />;
             case "tags":
                 return <TagsManager />;
             case "services":

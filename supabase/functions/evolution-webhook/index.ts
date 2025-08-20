@@ -494,7 +494,7 @@ async function createContact(whatsappNumber: string, contactData: MinimalContact
     user_id: userId,
     whatsapp_number: whatsappNumber,
     name: contactName,
-    notes: contactData.isFromMe ? 'Contato criado a partir de mensagem enviada' : 'Contato criado automaticamente'
+    // Removida a observação automática
   }
 
   console.log('New contact data:', newContactData)

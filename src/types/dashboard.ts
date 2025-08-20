@@ -30,6 +30,8 @@ export interface Contact {
   email: string | null;
   notes: string | null;
   created_at: string;
+  updated_at: string | null;
+  user_id: string;
   contact_tags?: ContactTag[];
   totalDealsValue?: number; // Soma total dos deals deste contato
 }

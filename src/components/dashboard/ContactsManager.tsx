@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -6,7 +7,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
     Search,
-    Plus,
     Filter,
     RefreshCw,
     Users,
@@ -16,47 +16,64 @@ import {
     UserCheck,
     Smartphone,
     Eye,
-    Edit,
+    Trash2,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ContactTagsManager } from "./ContactTagsManager";
+import { ContactFiltersModal, ContactFilters } from "./ContactFiltersModal";
+import { ContactModal } from "./ContactModal";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
+import { Contact, ContactTag, Tag } from "@/types/dashboard";
 
-interface Contact {
-    id: string;
-    name: string | null;
-    whatsapp_number: string;
-    profile_picture_url: string | null;
-    email: string | null;
-    notes: string | null;
-    created_at: string | null;
-    updated_at: string | null;
-    user_id: string;
-    contact_tags?: ContactTag[];
+interface ContactsManagerProps {
+    onOpenChat?: (
+        contactOrWhatsappNumber: Contact | string,
+        dealId?: string
+    ) => void;
 }
 
-interface Tag {
-    id: string;
-    name: string;
-    color: string;
-    user_id: string;
-    created_at: string;
-}
-
-interface ContactTag {
-    id: string;
-    contact_id: string;
-    tag_id: string;
-    tag: Tag;
-}
-
-export const ContactsManager = () => {
+export const ContactsManager = ({ onOpenChat }: ContactsManagerProps) => {
     const { user } = useAuth();
+    const navigate = useNavigate();
+    const { toast } = useToast();
     const [contacts, setContacts] = useState<Contact[]>([]);
     const [contactsLoading, setContactsLoading] = useState(false);
     const [contactsSearchTerm, setContactsSearchTerm] = useState("");
     const [contactsPage, setContactsPage] = useState(1);
     const contactsPerPage = 20;
+
+    // Estados dos modais
+    const [showFilters, setShowFilters] = useState(false);
+    const [showContactDetails, setShowContactDetails] = useState(false);
+    const [selectedContact, setSelectedContact] = useState<Contact | null>(
+        null
+    );
+    const [contactToDelete, setContactToDelete] = useState<Contact | null>(
+        null
+    );
+
+    // Estado dos filtros
+    const [filters, setFilters] = useState<ContactFilters>({
+        services: [],
+        tags: [],
+        hasEmail: null,
+        hasNotes: null,
+        dateRange: {
+            from: null,
+            to: null,
+        },
+    });
 
     const fetchContacts = useCallback(async () => {
         if (!user?.id) return;
@@ -64,74 +81,185 @@ export const ContactsManager = () => {
         try {
             setContactsLoading(true);
 
-            // Fetch contacts
-            const { data: contactsData, error: contactsError } = await supabase
+            let query = supabase
                 .from("contacts")
-                .select("*")
-                .eq("user_id", user.id)
-                .order("created_at", { ascending: false });
+                .select(
+                    `
+                    *,
+                    contact_tags(
+                        id,
+                        tag_id,
+                        tag:tags(
+                            id,
+                            name,
+                            color,
+                            user_id,
+                            created_at
+                        )
+                    )
+                `
+                )
+                .eq("user_id", user.id);
 
-            if (contactsError) {
-                console.error("Error fetching contacts:", contactsError);
-                return;
+            // Aplicar apenas filtros avançados no banco
+            if (filters.hasEmail === true) {
+                query = query.not("email", "is", null).neq("email", "");
             }
 
-            // Fetch contact tags for all contacts
-            const contactIds = (contactsData || []).map(
-                (contact) => contact.id
-            );
-            let contactTagsWithTags: ContactTag[] = [];
+            if (filters.hasNotes === true) {
+                query = query.not("notes", "is", null).neq("notes", "");
+            }
 
-            if (contactIds.length > 0) {
-                // First get contact_tags
-                const {
-                    data: contactTagsSimple,
-                    error: contactTagsSimpleError,
-                } = await supabase
-                    .from("contact_tags")
-                    .select("id, contact_id, tag_id")
-                    .in("contact_id", contactIds);
+            if (filters.dateRange.from) {
+                query = query.gte(
+                    "created_at",
+                    filters.dateRange.from.toISOString()
+                );
+            }
 
-                if (!contactTagsSimpleError && contactTagsSimple) {
-                    // Then get tags for those tag_ids
-                    const tagIds = contactTagsSimple.map((ct) => ct.tag_id);
-                    if (tagIds.length > 0) {
-                        const { data: tagsData, error: tagsError } =
-                            await supabase
-                                .from("tags")
-                                .select("id, name, color, user_id, created_at")
-                                .in("id", tagIds);
+            if (filters.dateRange.to) {
+                const endOfDay = new Date(filters.dateRange.to);
+                endOfDay.setHours(23, 59, 59, 999);
+                query = query.lte("created_at", endOfDay.toISOString());
+            }
 
-                        if (!tagsError && tagsData) {
-                            // Combine contact_tags with their tags
-                            contactTagsWithTags = contactTagsSimple
-                                .map((ct) => {
-                                    const tag = tagsData.find(
-                                        (tag) => tag.id === ct.tag_id
-                                    );
-                                    return tag ? { ...ct, tag } : null;
-                                })
-                                .filter((ct): ct is ContactTag => ct !== null);
-                        }
-                    }
+            // Filtros por serviços (contatos que fizeram negócios com serviços específicos)
+            if (filters.services.length > 0) {
+                const { data: contactsWithServices } = await supabase
+                    .from("deals")
+                    .select("contact_id")
+                    .in("service_id", filters.services)
+                    .eq("user_id", user.id);
+
+                const contactIds =
+                    contactsWithServices?.map((d) => d.contact_id) || [];
+                if (contactIds.length > 0) {
+                    query = query.in("id", contactIds);
+                } else {
+                    // Se não há contatos com esses serviços, retornar vazio
+                    setContacts([]);
+                    setContactsLoading(false);
+                    return;
                 }
             }
 
-            // Merge contacts with their tags
-            const contactsWithTags = (contactsData || []).map((contact) => ({
+            // Buscar todos os dados (sem filtro de busca por texto)
+            const { data: contactsData, error: contactsError } =
+                await query.order("created_at", { ascending: false });
+
+            if (contactsError) {
+                console.error("Error fetching contacts:", contactsError);
+                toast({
+                    title: "Erro",
+                    description: "Não foi possível carregar os contatos.",
+                    variant: "destructive",
+                });
+                return;
+            }
+
+            // Processar contatos e aplicar filtros de tags no frontend
+            let finalContacts = (contactsData || []).map((contact) => ({
                 ...contact,
-                contact_tags: contactTagsWithTags.filter(
-                    (ct) => ct.contact_id === contact.id
-                ),
+                contact_tags:
+                    contact.contact_tags?.map(
+                        (ct: { id: string; tag_id: string; tag: Tag }) => ({
+                            id: ct.id,
+                            contact_id: contact.id,
+                            tag_id: ct.tag_id,
+                            tag: ct.tag,
+                        })
+                    ) || [],
             }));
 
-            setContacts(contactsWithTags);
+            if (filters.tags.length > 0) {
+                finalContacts = finalContacts.filter((contact) =>
+                    contact.contact_tags?.some((ct) =>
+                        filters.tags.includes(ct.tag?.id)
+                    )
+                );
+            }
+
+            setContacts(finalContacts);
         } catch (error) {
             console.error("Error fetching contacts:", error);
+            toast({
+                title: "Erro",
+                description: "Não foi possível carregar os contatos.",
+                variant: "destructive",
+            });
         } finally {
             setContactsLoading(false);
         }
-    }, [user?.id]);
+    }, [user?.id, filters, toast]);
+
+    // Função para deletar contato
+    const handleDeleteContact = async (contact: Contact) => {
+        if (!user?.id) return;
+
+        try {
+            const { error } = await supabase
+                .from("contacts")
+                .delete()
+                .eq("id", contact.id)
+                .eq("user_id", user.id);
+
+            if (error) throw error;
+
+            toast({
+                title: "Contato excluído",
+                description: "O contato foi removido com sucesso.",
+            });
+
+            // Atualizar lista
+            fetchContacts();
+        } catch (error) {
+            console.error("Erro ao excluir contato:", error);
+            toast({
+                title: "Erro",
+                description: "Não foi possível excluir o contato.",
+                variant: "destructive",
+            });
+        }
+        setContactToDelete(null);
+    };
+
+    // Função para navegar para o chat
+    const handleChatWithContact = (contact: Contact) => {
+        if (onOpenChat) {
+            // Se a função for passada como prop, usar ela (comportamento do DashboardLayout)
+            onOpenChat(contact);
+        } else {
+            // Fallback: navegar diretamente para a página de chat
+            navigate("/chat", { state: { initialContact: contact } });
+        }
+    };
+
+    // Função para abrir detalhes do contato
+    const handleViewContact = (contact: Contact) => {
+        setSelectedContact(contact);
+        setShowContactDetails(true);
+    };
+
+    // Callback para aplicar filtros
+    const handleApplyFilters = (newFilters: ContactFilters) => {
+        setFilters(newFilters);
+        setContactsPage(1); // Reset para primeira página
+    };
+
+    // Callback para limpar filtros
+    const handleClearFilters = () => {
+        setFilters({
+            services: [],
+            tags: [],
+            hasEmail: null,
+            hasNotes: null,
+            dateRange: {
+                from: null,
+                to: null,
+            },
+        });
+        setContactsPage(1);
+    };
 
     useEffect(() => {
         if (user) {
@@ -160,6 +288,13 @@ export const ContactsManager = () => {
             };
         }
     }, [user, fetchContacts]);
+
+    // Atualizar busca quando os filtros mudam (não precisa refazer a busca no banco para busca por texto)
+    useEffect(() => {
+        if (user) {
+            fetchContacts();
+        }
+    }, [filters, user, fetchContacts]);
 
     const formatWhatsAppNumber = (number: string) => {
         // Remove o código do país se existir
@@ -204,26 +339,28 @@ export const ContactsManager = () => {
         return diffHours <= 24; // Últimas 24 horas
     };
 
-    const filteredContacts = contacts
-        .filter((contact) => {
-            const searchLower = contactsSearchTerm.toLowerCase();
-            return (
-                contact.name?.toLowerCase().includes(searchLower) ||
-                contact.whatsapp_number.includes(contactsSearchTerm) ||
-                contact.email?.toLowerCase().includes(searchLower)
-            );
-        })
-        .sort((a, b) => {
-            // Ordenar por data de criação (mais recentes primeiro)
-            if (a.created_at && b.created_at) {
-                return (
-                    new Date(b.created_at).getTime() -
-                    new Date(a.created_at).getTime()
-                );
-            }
-            return 0;
-        });
+    // Função para filtrar contatos no frontend
+    const getFilteredContacts = () => {
+        return contacts.filter((contact) => {
+            // Aplicar filtro de busca por texto
+            if (contactsSearchTerm.trim()) {
+                const searchTerm = contactsSearchTerm.trim().toLowerCase();
+                const nameMatch =
+                    contact.name?.toLowerCase().includes(searchTerm) || false;
+                const phoneMatch = contact.whatsapp_number
+                    .toLowerCase()
+                    .includes(searchTerm);
 
+                if (!nameMatch && !phoneMatch) {
+                    return false;
+                }
+            }
+
+            return true;
+        });
+    };
+
+    const filteredContacts = getFilteredContacts();
     const totalPages = Math.ceil(filteredContacts.length / contactsPerPage);
     const paginatedContacts = filteredContacts.slice(
         (contactsPage - 1) * contactsPerPage,
@@ -247,7 +384,7 @@ export const ContactsManager = () => {
                     <div className="relative">
                         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                         <Input
-                            placeholder="Buscar contatos..."
+                            placeholder="Buscar por nome ou telefone..."
                             className="pl-10 w-64"
                             value={contactsSearchTerm}
                             onChange={(e) => {
@@ -259,7 +396,7 @@ export const ContactsManager = () => {
                     <Button
                         variant="outline"
                         size="sm"
-                        onClick={fetchContacts}
+                        onClick={() => fetchContacts()}
                         disabled={contactsLoading}
                     >
                         <RefreshCw
@@ -269,19 +406,47 @@ export const ContactsManager = () => {
                         />
                         Atualizar
                     </Button>
-                    <Button variant="outline" size="sm">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowFilters(true)}
+                    >
                         <Filter className="w-4 h-4 mr-2" />
                         Filtrar
+                        {(filters.services.length > 0 ||
+                            filters.tags.length > 0 ||
+                            filters.hasEmail !== null ||
+                            filters.hasNotes !== null ||
+                            filters.dateRange.from ||
+                            filters.dateRange.to) && (
+                            <Badge
+                                variant="secondary"
+                                className="ml-2 h-4 px-1 text-xs"
+                            >
+                                {
+                                    [
+                                        ...filters.services,
+                                        ...filters.tags,
+                                        ...(filters.hasEmail !== null
+                                            ? ["email"]
+                                            : []),
+                                        ...(filters.hasNotes !== null
+                                            ? ["notes"]
+                                            : []),
+                                        ...(filters.dateRange.from ||
+                                        filters.dateRange.to
+                                            ? ["date"]
+                                            : []),
+                                    ].length
+                                }
+                            </Badge>
+                        )}
                     </Button>
                 </div>
                 <div className="flex items-center space-x-2">
                     <Badge variant="secondary" className="px-3 py-1">
                         {filteredContacts.length} de {contacts.length} contatos
                     </Badge>
-                    <Button variant="default" size="sm">
-                        <Plus className="w-4 h-4 mr-2" />
-                        Novo Contato
-                    </Button>
                 </div>
             </div>
 
@@ -439,12 +604,6 @@ export const ContactsManager = () => {
                                                         {contact.name ||
                                                             "Contato sem nome"}
                                                     </h3>
-                                                    <Badge
-                                                        variant="outline"
-                                                        className="flex-shrink-0 text-xs"
-                                                    >
-                                                        WhatsApp
-                                                    </Badge>
                                                     {isRecentContact(
                                                         contact.created_at
                                                     ) && (
@@ -483,31 +642,7 @@ export const ContactsManager = () => {
                                                                 contactId={
                                                                     contact.id
                                                                 }
-                                                                contactTags={
-                                                                    contact.contact_tags
-                                                                }
-                                                                onTagsChange={(
-                                                                    newTags
-                                                                ) => {
-                                                                    setContacts(
-                                                                        (
-                                                                            prevContacts
-                                                                        ) =>
-                                                                            prevContacts.map(
-                                                                                (
-                                                                                    c
-                                                                                ) =>
-                                                                                    c.id ===
-                                                                                    contact.id
-                                                                                        ? {
-                                                                                              ...c,
-                                                                                              contact_tags:
-                                                                                                  newTags,
-                                                                                          }
-                                                                                        : c
-                                                                            )
-                                                                    );
-                                                                }}
+                                                                maxTags={5}
                                                             />
                                                         </div>
                                                     )}
@@ -524,6 +659,11 @@ export const ContactsManager = () => {
                                                 variant="outline"
                                                 size="sm"
                                                 className="bg-green-50 hover:bg-green-100 border-green-200 text-green-700 text-xs sm:text-sm w-full sm:w-auto"
+                                                onClick={() =>
+                                                    handleChatWithContact(
+                                                        contact
+                                                    )
+                                                }
                                             >
                                                 <MessageSquare className="w-4 h-4 mr-1 sm:mr-2" />
                                                 <span className="hidden sm:inline">
@@ -538,6 +678,11 @@ export const ContactsManager = () => {
                                                     variant="outline"
                                                     size="sm"
                                                     className="text-xs"
+                                                    onClick={() =>
+                                                        handleViewContact(
+                                                            contact
+                                                        )
+                                                    }
                                                 >
                                                     <Eye className="w-4 h-4" />
                                                     <span className="sr-only">
@@ -545,13 +690,18 @@ export const ContactsManager = () => {
                                                     </span>
                                                 </Button>
                                                 <Button
-                                                    variant="ghost"
+                                                    variant="outline"
                                                     size="sm"
-                                                    className="text-xs"
+                                                    className="text-xs text-red-600 hover:bg-red-50 hover:border-red-200"
+                                                    onClick={() =>
+                                                        setContactToDelete(
+                                                            contact
+                                                        )
+                                                    }
                                                 >
-                                                    <Edit className="w-4 h-4" />
+                                                    <Trash2 className="w-4 h-4" />
                                                     <span className="sr-only">
-                                                        Editar
+                                                        Excluir contato
                                                     </span>
                                                 </Button>
                                             </div>
@@ -651,6 +801,65 @@ export const ContactsManager = () => {
                     )}
                 </div>
             )}
+
+            {/* Modal de Filtros */}
+            <ContactFiltersModal
+                isOpen={showFilters}
+                onClose={() => setShowFilters(false)}
+                filters={filters}
+                onApplyFilters={handleApplyFilters}
+                onClearFilters={handleClearFilters}
+            />
+
+            {/* Modal de Detalhes do Contato */}
+            {selectedContact && (
+                <ContactModal
+                    contact={selectedContact}
+                    onClose={() => {
+                        setShowContactDetails(false);
+                        setSelectedContact(null);
+                    }}
+                    onContactUpdate={(updatedContact) => {
+                        // Atualizar lista após edição
+                        fetchContacts();
+                    }}
+                    onOpenChat={onOpenChat}
+                />
+            )}
+
+            {/* Dialog de Confirmação de Exclusão */}
+            <AlertDialog
+                open={!!contactToDelete}
+                onOpenChange={() => setContactToDelete(null)}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Excluir Contato</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Tem certeza que deseja excluir o contato{" "}
+                            <strong>
+                                {contactToDelete?.name ||
+                                    contactToDelete?.whatsapp_number}
+                            </strong>
+                            ? Esta ação não pode ser desfeita e removerá também
+                            todas as mensagens, negócios e tags associadas a
+                            este contato.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={() =>
+                                contactToDelete &&
+                                handleDeleteContact(contactToDelete)
+                            }
+                            className="bg-red-600 hover:bg-red-700"
+                        >
+                            Excluir
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 };
