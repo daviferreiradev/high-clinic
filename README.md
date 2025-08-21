@@ -2,6 +2,12 @@
 supabase start
 supabase stop
 
+## SUPABASE LINK 
+### STG
+supabase link --project-ref uiiqqlcxrasinmkoimyi
+
+### PRD
+supabase link --project-ref apmsbgwnnmbdzphrhmgf
 
 ## BANCO DE DADOS
 supabase db reset

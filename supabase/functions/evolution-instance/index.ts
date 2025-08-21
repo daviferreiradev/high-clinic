@@ -1,6 +1,9 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
+// Provide a minimal Deno type so VS Code/TS doesn't error in Node context
+declare const Deno: { env: { get: (key: string) => string | undefined } }
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -78,11 +81,13 @@ serve(async (req) => {
       }
 
       // Buscar configurações do usuário e dados do perfil para usar nome da clínica
-      let { data: settings, error: settingsError } = await supabase
+      const { data: initialSettings, error: settingsError } = await supabase
         .from('whatsapp_settings')
         .select('*')
         .eq('user_id', user_id)
         .single()
+
+      let settings = initialSettings
 
       // Buscar dados do perfil para obter nome da clínica
       const { data: profileData, error: profileError } = await supabase
@@ -135,28 +140,34 @@ serve(async (req) => {
         settings = newSettings
       }
       // Se existe configuração mas sem nome de instância (após logout), gerar novo nome
-      else if (settings && !settings.evolution_instance_name && action === 'create_instance') {
-        // Atualizar a linha existente com o novo nome da instância
-        const { data: updatedSettings, error: updateError } = await supabase
-          .from('whatsapp_settings')
-          .update({
-            evolution_instance_name: instanceName,
-            webhook_url: `${evolutionConfig.webhook_base_url}/${user_id}`,
-            connection_status: 'disconnected',
-            is_connected: false
-          })
-          .eq('user_id', user_id)
-          .select()
-          .single()
+      else if (settings && (!settings.evolution_instance_name || action === 'create_instance')) {
+        // Se não tem nome de instância ou está criando explicitamente, gerar novo nome
+        const shouldUpdateInstanceName = !settings.evolution_instance_name || 
+          (action === 'create_instance' && settings.connection_status === 'disconnected')
+        
+        if (shouldUpdateInstanceName) {
+          // Atualizar a linha existente com o novo nome da instância
+          const { data: updatedSettings, error: updateError } = await supabase
+            .from('whatsapp_settings')
+            .update({
+              evolution_instance_name: instanceName,
+              webhook_url: `${evolutionConfig.webhook_base_url}/${user_id}`,
+              connection_status: 'disconnected',
+              is_connected: false
+            })
+            .eq('user_id', user_id)
+            .select()
+            .single()
 
-        if (updateError) {
-          console.error('Error updating settings with new instance name:', updateError)
-          return new Response(
-            JSON.stringify({ error: 'Error updating settings', details: updateError }),
-            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
+          if (updateError) {
+            console.error('Error updating settings with new instance name:', updateError)
+            return new Response(
+              JSON.stringify({ error: 'Error updating settings', details: updateError }),
+              { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            )
+          }
+          settings = updatedSettings
         }
-        settings = updatedSettings
       }
 
       // Executar ação solicitada
@@ -167,6 +178,8 @@ serve(async (req) => {
           return await getQRCode(settings, evolutionConfig)
         case 'logout_instance':
           return await logoutInstance(settings, evolutionConfig)
+        case 'cleanup_instances':
+          return await cleanupOrphanedInstances(settings, evolutionConfig)
         default:
           return new Response(
             JSON.stringify({ error: 'Invalid action' }),
@@ -192,7 +205,7 @@ async function createInstance(settings: WhatsAppSettings, config: EvolutionConfi
   try {
     console.log('Creating Evolution API instance:', settings.evolution_instance_name)
 
-    // Verificar se a instância já existe
+    // Verificar se a instância já existe e seu status
     const checkResponse = await fetch(
       `${config.api_url}/instance/fetchInstances?instanceName=${settings.evolution_instance_name}`,
       {
@@ -206,21 +219,59 @@ async function createInstance(settings: WhatsAppSettings, config: EvolutionConfi
     if (checkResponse.ok) {
       const instances = await checkResponse.json()
       if (instances.length > 0) {
-        console.log('Instance already exists, fetching QR code')
+        const instance = instances[0]
+        console.log('Instance already exists with status:', instance.connectionStatus)
+        
+        // Se a instância está conectada, retornar informações de conexão
+        if (instance.connectionStatus === 'open') {
+          console.log('Instance is already connected, updating database')
+          
+          // Atualizar banco de dados para refletir que está conectado
+          await supabase
+            .from('whatsapp_settings')
+            .update({
+              is_connected: true,
+              connection_status: 'connected',
+              qr_code_base64: null, // Limpar QR code pois já está conectado
+              last_sync: new Date().toISOString()
+            })
+            .eq('user_id', settings.user_id)
+
+          return new Response(JSON.stringify({
+            success: true,
+            instance: instance,
+            qrcode: null,
+            message: 'Instance already connected',
+            connected: true
+          }), {
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          })
+        }
+        
+        // Se não está conectada, mas existe, buscar QR code
+        console.log('Instance exists but not connected, fetching QR code')
         return await getQRCode(settings, config)
       }
     }
 
     // Criar nova instância com parâmetros corretos para Evolution API v2
+    const webhookSecret = Deno.env.get('EVOLUTION_WEBHOOK_SECRET')
+    if (!webhookSecret) {
+      throw new Error('EVOLUTION_WEBHOOK_SECRET environment variable must be set')
+    }
+
     const requestBody = {
       instanceName: settings.evolution_instance_name,
       token: config.global_api_key,
       qrcode: true,
       integration: "WHATSAPP-BAILEYS",
       webhook: {
-        url: `${config.webhook_base_url}/${settings.user_id}`,
+        url: config.webhook_base_url,
         byEvents: true,
         base64: true,
+        headers: {
+          'Authorization': `Bearer ${webhookSecret}`
+        },
         events: [
           "CONNECTION_UPDATE",
           "MESSAGES_UPSERT"
@@ -395,6 +446,27 @@ async function logoutInstance(settings: WhatsAppSettings, config: EvolutionConfi
 
         if (response.ok) {
           console.log('Logout successful from Evolution API')
+          
+          // Tentar excluir a instância completamente para evitar instâncias órfãs
+          try {
+            const deleteResponse = await fetch(
+              `${config.api_url}/instance/delete/${settings.evolution_instance_name}`,
+              {
+                method: 'DELETE',
+                headers: {
+                  'apikey': config.global_api_key
+                }
+              }
+            )
+            
+            if (deleteResponse.ok) {
+              console.log('Instance deleted successfully from Evolution API')
+            } else {
+              console.log('Instance deletion warning (may not exist):', await deleteResponse.text())
+            }
+          } catch (deleteError) {
+            console.error('Error deleting instance (continuing anyway):', deleteError)
+          }
         } else {
           console.log('Evolution API logout warning:', await response.text())
         }
@@ -413,7 +485,8 @@ async function logoutInstance(settings: WhatsAppSettings, config: EvolutionConfi
         phone_number: null,
         profile_name: null,
         profile_picture_url: null,
-        evolution_instance_name: null, // Limpar nome da instância para permitir nova criação
+        // Manter o evolution_instance_name para permitir limpeza
+        // mas limpar apenas quando criar uma nova instância
         last_sync: new Date().toISOString()
       })
       .eq('user_id', settings.user_id)
@@ -436,6 +509,77 @@ async function logoutInstance(settings: WhatsAppSettings, config: EvolutionConfi
     return new Response(JSON.stringify({
       success: false,
       error: 'Failed to disconnect WhatsApp',
+      details: error.message
+    }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+    })
+  }
+}
+
+async function cleanupOrphanedInstances(settings: WhatsAppSettings, config: EvolutionConfig) {
+  try {
+    console.log('Cleaning up orphaned instances for user:', settings.user_id)
+
+    // Buscar todas as instâncias na Evolution API
+    const response = await fetch(`${config.api_url}/instance/fetchInstances`, {
+      method: 'GET',
+      headers: {
+        'apikey': config.global_api_key
+      }
+    })
+
+    if (!response.ok) {
+      throw new Error('Failed to fetch instances')
+    }
+
+    const instances = await response.json()
+    
+    // Filtrar instâncias que pertencem a este usuário (baseado no padrão do nome)
+    const userIdShort = settings.user_id.substring(0, 8)
+    const userInstances = instances.filter((instance: { instanceName?: string, connectionStatus?: string }) => 
+      instance.instanceName && instance.instanceName.includes(userIdShort)
+    )
+
+    console.log(`Found ${userInstances.length} instances for user`)
+
+    let deletedCount = 0
+    for (const instance of userInstances) {
+      // Se a instância não é a atual ou está desconectada, tentar deletar
+      if (instance.instanceName !== settings.evolution_instance_name || 
+          instance.connectionStatus !== 'open') {
+        try {
+          const deleteResponse = await fetch(
+            `${config.api_url}/instance/delete/${instance.instanceName}`,
+            {
+              method: 'DELETE',
+              headers: {
+                'apikey': config.global_api_key
+              }
+            }
+          )
+          
+          if (deleteResponse.ok) {
+            console.log('Deleted orphaned instance:', instance.instanceName)
+            deletedCount++
+          }
+        } catch (error) {
+          console.error('Error deleting instance:', instance.instanceName, error)
+        }
+      }
+    }
+
+    return new Response(JSON.stringify({
+      success: true,
+      message: `Cleanup completed. Deleted ${deletedCount} orphaned instances.`,
+      deletedCount
+    }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+    })
+  } catch (error) {
+    console.error('Error in cleanup:', error)
+    return new Response(JSON.stringify({
+      error: 'Failed to cleanup instances',
       details: error.message
     }), {
       status: 500,

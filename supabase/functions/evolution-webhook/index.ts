@@ -11,10 +11,36 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
+// Cliente admin do Supabase com service role key para operações sem JWT
 const supabase = createClient(
   Deno.env.get('SUPABASE_URL') ?? '',
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 )
+
+// Função para verificar autenticação do webhook
+function verifyWebhookAuth(req: Request): { isValid: boolean; error?: string } {
+  const authHeader = req.headers.get('Authorization')
+  const webhookSecret = Deno.env.get('EVOLUTION_WEBHOOK_SECRET')
+
+  if (!webhookSecret) {
+    console.error('EVOLUTION_WEBHOOK_SECRET not configured')
+    return { isValid: false, error: 'Webhook secret not configured' }
+  }
+
+  if (!authHeader) {
+    console.error('Missing Authorization header')
+    return { isValid: false, error: 'Missing Authorization header' }
+  }
+
+  const expectedAuth = `Bearer ${webhookSecret}`
+  if (authHeader !== expectedAuth) {
+    console.error('Invalid webhook secret')
+    return { isValid: false, error: 'Invalid webhook secret' }
+  }
+
+  console.log('Webhook authenticated successfully')
+  return { isValid: true }
+}
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -22,61 +48,86 @@ serve(async (req) => {
   }
 
   try {
+    // 1. Verificar autenticação do webhook primeiro
+    const authCheck = verifyWebhookAuth(req)
+    if (!authCheck.isValid) {
+      console.error('Authentication failed:', authCheck.error)
+      return new Response(
+        JSON.stringify({ error: 'Unauthorized', details: authCheck.error }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // 2. Log da requisição para debugging
     const url = new URL(req.url)
-    const pathParts = url.pathname.split('/').filter(part => part.length > 0)
-    console.log('Webhook URL parts:', pathParts)
+    console.log('Webhook received from Evolution API:', url.pathname)
 
-    // URL format: /functions/v1/evolution-webhook/{userId} ou /functions/v1/evolution-webhook/{userId}/{eventType}
-    let userId = ''
-
-    // Encontrar o userId que deve estar após 'evolution-webhook'
-    const webhookIndex = pathParts.findIndex(part => part === 'evolution-webhook')
-    if (webhookIndex >= 0 && webhookIndex + 1 < pathParts.length) {
-      userId = pathParts[webhookIndex + 1]
+    let body
+    try {
+      body = await req.json()
+    } catch (parseError) {
+      console.error('Failed to parse request body:', parseError)
+      return new Response(
+        JSON.stringify({ error: 'Invalid JSON body' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
     }
 
-    if (!userId || userId.length !== 36) { // UUID validation
-      console.error('Invalid user ID in webhook URL:', userId, 'from path:', url.pathname)
-      return new Response('Bad request - invalid user ID', { status: 400 })
+    console.log('Webhook payload:', JSON.stringify(body, null, 2))
+
+    // 3. Extrair informações do webhook
+    const instanceName = body?.instanceName || body?.instance?.instanceName || body?.instance
+    const event = body?.event || ''
+    const data = body?.data
+
+    // Log detalhado para debugging
+    console.log('Extracted from payload:', {
+      instanceName,
+      event,
+      hasData: !!data
+    })
+
+    if (!instanceName) {
+      console.error('Missing instance name in webhook payload')
+      return new Response(
+        JSON.stringify({ error: 'Missing instance name in payload' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
     }
 
-    const body = await req.json()
-    console.log(`[${userId}] Evolution webhook received:`, JSON.stringify(body, null, 2))
-    console.log(`[${userId}] Request headers:`, JSON.stringify(Object.fromEntries(req.headers.entries()), null, 2))
+    console.log(`Processing webhook for instance: ${instanceName}, event: ${event}`)
 
-    // Verificar headers de autenticação se configurado
-    // const instanceName = req.headers.get('x-instance-name') // not used
-    const webhookUserId = req.headers.get('x-user-id')
-
-    if (webhookUserId && webhookUserId !== userId) {
-      console.error('User ID mismatch in webhook')
-      return new Response('Unauthorized', { status: 401 })
-    }
-
-    // Buscar configurações do usuário
+    // 4. Buscar configurações do usuário usando o nome da instância
     const { data: settings, error: settingsError } = await supabase
       .from('whatsapp_settings')
       .select('*')
-      .eq('user_id', userId)
+      .eq('evolution_instance_name', instanceName)
       .single()
 
     if (settingsError || !settings) {
-      console.error('User settings not found:', userId, settingsError)
-      return new Response('User not found', { status: 404 })
+      console.error('Settings not found for instance:', instanceName, settingsError)
+      return new Response(
+        JSON.stringify({ 
+          error: 'Instance settings not found', 
+          instance: instanceName,
+          details: settingsError?.message 
+        }),
+        { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
     }
 
-    // Processar eventos com base no tipo (normalizando nomes)
-    const rawEvent = body?.event || ''
-    const data = body?.data
-    const event = typeof rawEvent === 'string' ? rawEvent.toLowerCase().replace(/_/g, '.') : ''
+    console.log(`Found settings for user: ${settings.user_id}`)
 
-    switch (event) {
+    // 5. Processar eventos com base no tipo (normalizando nomes)
+    const normalizedEvent = typeof event === 'string' ? event.toLowerCase().replace(/_/g, '.') : ''
+
+    switch (normalizedEvent) {
       case 'connection.update':
-        await handleConnectionUpdate(userId, data)
+        await handleConnectionUpdate(settings.user_id, data, instanceName)
         break
 
       case 'messages.upsert':
-        await handleMessageUpsert(userId, data)
+        await handleMessageUpsert(settings.user_id, data)
         break
 
       case 'contacts.upsert':
@@ -85,7 +136,9 @@ serve(async (req) => {
         break
 
       default:
-        console.log('Unhandled event type:', rawEvent)
+        console.log('Unhandled event type:', event)
+        // Não retornar erro para eventos não tratados, apenas log
+        break
     }
 
     return new Response(JSON.stringify({ success: true }), {
@@ -149,9 +202,9 @@ type WhatsAppSettingsUpdate = {
   profile_name?: string | null
 }
 
-async function handleConnectionUpdate(userId: string, data: ConnectionUpdatePayload) {
+async function handleConnectionUpdate(userId: string, data: ConnectionUpdatePayload, instanceName?: string) {
   try {
-    console.log('Connection update for user:', userId, data)
+    console.log('Connection update for user:', userId, 'instance:', instanceName, 'data:', data)
 
     const state = data?.state || data?.instance?.state
     const isConnected = state === 'open'

@@ -225,28 +225,39 @@ export const WhatsAppConnection = ({
             console.log("Create instance response:", data);
 
             if (data.success) {
-                setConnectionStatus("connecting");
-
-                if (data.qrcode) {
-                    setQrCode(data.qrcode);
+                // Se já está conectado, atualizar status diretamente
+                if (data.connected) {
+                    setConnectionStatus("connected");
+                    setQrCode(null);
                     toast({
-                        title: "Instância criada!",
+                        title: "WhatsApp já conectado!",
                         description:
-                            "Escaneie o QR Code com seu WhatsApp para conectar.",
+                            "Sua instância já está ativa e funcionando.",
                     });
                 } else {
-                    // Se não tiver QR code, tentar buscar em alguns segundos
-                    toast({
-                        title: "Instância criada!",
-                        description: "Gerando QR Code... Aguarde.",
-                    });
+                    setConnectionStatus("connecting");
 
-                    // Tentar buscar QR code após um delay
-                    setTimeout(() => {
-                        if (connectionStatus === "connecting" && !qrCode) {
-                            refreshQRCode();
-                        }
-                    }, 3000);
+                    if (data.qrcode) {
+                        setQrCode(data.qrcode);
+                        toast({
+                            title: "Instância criada!",
+                            description:
+                                "Escaneie o QR Code com seu WhatsApp para conectar.",
+                        });
+                    } else {
+                        // Se não tiver QR code, tentar buscar em alguns segundos
+                        toast({
+                            title: "Instância criada!",
+                            description: "Gerando QR Code... Aguarde.",
+                        });
+
+                        // Tentar buscar QR code após um delay
+                        setTimeout(() => {
+                            if (connectionStatus === "connecting" && !qrCode) {
+                                refreshQRCode();
+                            }
+                        }, 3000);
+                    }
                 }
             } else {
                 throw new Error(data.error || "Erro ao criar instância");
