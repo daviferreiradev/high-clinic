@@ -228,7 +228,7 @@ export const TagsManager = () => {
                             size="sm"
                             onClick={openCreateDialog}
                         >
-                            <Plus className="w-4 h-4 mr-2" />
+                            <Plus className="w-4 h-4" />
                             Nova Tag
                         </Button>
                     </DialogTrigger>

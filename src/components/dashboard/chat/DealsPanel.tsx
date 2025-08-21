@@ -1,9 +1,7 @@
 import { useState } from "react";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -14,12 +12,6 @@ import {
     DialogTrigger,
 } from "@/components/ui/dialog";
 import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
     Select,
     SelectContent,
     SelectItem,
@@ -27,22 +19,10 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import {
-    Plus,
-    TrendingUp,
-    TrendingDown,
-    Clock,
-    DollarSign,
-    Calendar,
-    FileText,
-    Edit2,
-    Trash2,
-    MoreVertical,
-} from "lucide-react";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { Plus, TrendingUp, Clock, DollarSign, FileText } from "lucide-react";
 import { Database } from "@/types/database.types";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
+import { DealCard } from "./DealCard";
 
 type Service = Database["public"]["Tables"]["services"]["Row"];
 type Professional = Database["public"]["Tables"]["professionals"]["Row"];
@@ -186,39 +166,6 @@ export const DealsPanel = ({
             style: "currency",
             currency: "BRL",
         }).format(value);
-    };
-
-    const getStatusIcon = (status: string) => {
-        switch (status) {
-            case "won":
-                return <TrendingUp className="w-4 h-4 text-green-500" />;
-            case "lost":
-                return <TrendingDown className="w-4 h-4 text-red-500" />;
-            default:
-                return <Clock className="w-4 h-4 text-yellow-500" />;
-        }
-    };
-
-    const getStatusLabel = (status: string) => {
-        switch (status) {
-            case "won":
-                return "Ganho";
-            case "lost":
-                return "Perdido";
-            default:
-                return "Aberto";
-        }
-    };
-
-    const getStatusColor = (status: string) => {
-        switch (status) {
-            case "won":
-                return "bg-green-100 text-green-800 hover:bg-green-200";
-            case "lost":
-                return "bg-red-100 text-red-800 hover:bg-red-200";
-            default:
-                return "bg-yellow-100 text-yellow-800 hover:bg-yellow-200";
-        }
     };
 
     const openDeals = deals.filter((deal) => deal.status === "open");
@@ -416,11 +363,19 @@ export const DealsPanel = ({
                                         Data e Horário do Agendamento
                                     </Label>
                                     <DateTimePicker
-                                        selected={newDeal.appointment_datetime ? new Date(newDeal.appointment_datetime) : null}
+                                        selected={
+                                            newDeal.appointment_datetime
+                                                ? new Date(
+                                                      newDeal.appointment_datetime
+                                                  )
+                                                : null
+                                        }
                                         onChange={(date) => {
                                             setNewDeal({
                                                 ...newDeal,
-                                                appointment_datetime: date ? date.toISOString() : "",
+                                                appointment_datetime: date
+                                                    ? date.toISOString()
+                                                    : "",
                                             });
                                         }}
                                         placeholder="Selecione data e horário"
@@ -614,11 +569,19 @@ export const DealsPanel = ({
                                             Data e Horário do Agendamento
                                         </Label>
                                         <DateTimePicker
-                                            selected={editingDeal.appointment_datetime ? new Date(editingDeal.appointment_datetime) : null}
+                                            selected={
+                                                editingDeal.appointment_datetime
+                                                    ? new Date(
+                                                          editingDeal.appointment_datetime
+                                                      )
+                                                    : null
+                                            }
                                             onChange={(date) => {
                                                 setEditingDeal({
                                                     ...editingDeal,
-                                                    appointment_datetime: date ? date.toISOString() : null,
+                                                    appointment_datetime: date
+                                                        ? date.toISOString()
+                                                        : null,
                                                 });
                                             }}
                                             placeholder="Selecione data e horário"
@@ -706,91 +669,14 @@ export const DealsPanel = ({
                                     </h4>
                                     <div className="space-y-2">
                                         {openDeals.map((deal) => (
-                                            <Card key={deal.id} className="p-3">
-                                                <div className="flex items-start justify-between">
-                                                    <div className="flex-1">
-                                                        <div className="flex items-center space-x-2 mb-1">
-                                                            {getStatusIcon(
-                                                                deal.status
-                                                            )}
-                                                            <h5 className="font-medium text-sm">
-                                                                {deal.title}
-                                                            </h5>
-                                                        </div>
-                                                        <p className="text-sm font-semibold text-green-600">
-                                                            {formatCurrency(
-                                                                deal.value
-                                                            )}
-                                                        </p>
-                                                        {deal.appointment_datetime && (
-                                                            <div className="flex items-center space-x-1 mt-1">
-                                                                <Calendar className="w-3 h-3 text-muted-foreground" />
-                                                                <span className="text-xs text-muted-foreground">
-                                                                    {format(
-                                                                        new Date(
-                                                                            deal.appointment_datetime
-                                                                        ),
-                                                                        "dd/MM/yyyy HH:mm"
-                                                                    )}
-                                                                </span>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                    <div className="flex items-center space-x-2">
-                                                        <Badge
-                                                            className={getStatusColor(
-                                                                deal.status
-                                                            )}
-                                                        >
-                                                            {getStatusLabel(
-                                                                deal.status
-                                                            )}
-                                                        </Badge>
-                                                        <DropdownMenu>
-                                                            <DropdownMenuTrigger
-                                                                asChild
-                                                            >
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    size="sm"
-                                                                    className="h-8 w-8 p-0"
-                                                                >
-                                                                    <MoreVertical className="w-4 h-4" />
-                                                                </Button>
-                                                            </DropdownMenuTrigger>
-                                                            <DropdownMenuContent align="end">
-                                                                <DropdownMenuItem
-                                                                    onClick={() =>
-                                                                        handleEditDeal(
-                                                                            deal
-                                                                        )
-                                                                    }
-                                                                    className="cursor-pointer"
-                                                                >
-                                                                    <Edit2 className="w-4 h-4 mr-2" />
-                                                                    Editar
-                                                                </DropdownMenuItem>
-                                                                <DropdownMenuItem
-                                                                    onClick={() =>
-                                                                        handleDeleteDeal(
-                                                                            deal.id
-                                                                        )
-                                                                    }
-                                                                    className="text-red-600 cursor-pointer"
-                                                                >
-                                                                    <Trash2 className="w-4 h-4 mr-2" />
-                                                                    Excluir
-                                                                </DropdownMenuItem>
-                                                            </DropdownMenuContent>
-                                                        </DropdownMenu>
-                                                    </div>
-                                                </div>
-                                                {deal.notes && (
-                                                    <p className="text-xs text-muted-foreground mt-2">
-                                                        {deal.notes}
-                                                    </p>
-                                                )}
-                                            </Card>
+                                            <DealCard
+                                                key={deal.id}
+                                                deal={deal}
+                                                services={services}
+                                                professionals={professionals}
+                                                onEdit={handleEditDeal}
+                                                onDelete={handleDeleteDeal}
+                                            />
                                         ))}
                                     </div>
                                 </div>
@@ -806,81 +692,16 @@ export const DealsPanel = ({
                                         </h4>
                                         <div className="space-y-2">
                                             {wonDeals.map((deal) => (
-                                                <Card
+                                                <DealCard
                                                     key={deal.id}
-                                                    className="p-3"
-                                                >
-                                                    <div className="flex items-start justify-between">
-                                                        <div className="flex-1">
-                                                            <div className="flex items-center space-x-2 mb-1">
-                                                                {getStatusIcon(
-                                                                    deal.status
-                                                                )}
-                                                                <h5 className="font-medium text-sm">
-                                                                    {deal.title}
-                                                                </h5>
-                                                            </div>
-                                                            <p className="text-sm font-semibold text-green-600">
-                                                                {formatCurrency(
-                                                                    deal.value
-                                                                )}
-                                                            </p>
-                                                        </div>
-                                                        <div className="flex items-center space-x-2">
-                                                            <Badge
-                                                                className={getStatusColor(
-                                                                    deal.status
-                                                                )}
-                                                            >
-                                                                {getStatusLabel(
-                                                                    deal.status
-                                                                )}
-                                                            </Badge>
-                                                            <DropdownMenu>
-                                                                <DropdownMenuTrigger
-                                                                    asChild
-                                                                >
-                                                                    <Button
-                                                                        variant="ghost"
-                                                                        size="sm"
-                                                                        className="h-8 w-8 p-0"
-                                                                    >
-                                                                        <MoreVertical className="w-4 h-4" />
-                                                                    </Button>
-                                                                </DropdownMenuTrigger>
-                                                                <DropdownMenuContent align="end">
-                                                                    <DropdownMenuItem
-                                                                        onClick={() =>
-                                                                            handleEditDeal(
-                                                                                deal
-                                                                            )
-                                                                        }
-                                                                        className="cursor-pointer"
-                                                                    >
-                                                                        <Edit2 className="w-4 h-4 mr-2" />
-                                                                        Editar
-                                                                    </DropdownMenuItem>
-                                                                    <DropdownMenuItem
-                                                                        onClick={() =>
-                                                                            handleDeleteDeal(
-                                                                                deal.id
-                                                                            )
-                                                                        }
-                                                                        className="text-red-600 cursor-pointer"
-                                                                    >
-                                                                        <Trash2 className="w-4 h-4 mr-2" />
-                                                                        Excluir
-                                                                    </DropdownMenuItem>
-                                                                </DropdownMenuContent>
-                                                            </DropdownMenu>
-                                                        </div>
-                                                    </div>
-                                                    {deal.notes && (
-                                                        <p className="text-xs text-muted-foreground mt-2">
-                                                            {deal.notes}
-                                                        </p>
-                                                    )}
-                                                </Card>
+                                                    deal={deal}
+                                                    services={services}
+                                                    professionals={
+                                                        professionals
+                                                    }
+                                                    onEdit={handleEditDeal}
+                                                    onDelete={handleDeleteDeal}
+                                                />
                                             ))}
                                         </div>
                                     </div>
@@ -898,81 +719,16 @@ export const DealsPanel = ({
                                         </h4>
                                         <div className="space-y-2">
                                             {lostDeals.map((deal) => (
-                                                <Card
+                                                <DealCard
                                                     key={deal.id}
-                                                    className="p-3"
-                                                >
-                                                    <div className="flex items-start justify-between">
-                                                        <div className="flex-1">
-                                                            <div className="flex items-center space-x-2 mb-1">
-                                                                {getStatusIcon(
-                                                                    deal.status
-                                                                )}
-                                                                <h5 className="font-medium text-sm">
-                                                                    {deal.title}
-                                                                </h5>
-                                                            </div>
-                                                            <p className="text-sm font-semibold text-red-600">
-                                                                {formatCurrency(
-                                                                    deal.value
-                                                                )}
-                                                            </p>
-                                                        </div>
-                                                        <div className="flex items-center space-x-2">
-                                                            <Badge
-                                                                className={getStatusColor(
-                                                                    deal.status
-                                                                )}
-                                                            >
-                                                                {getStatusLabel(
-                                                                    deal.status
-                                                                )}
-                                                            </Badge>
-                                                            <DropdownMenu>
-                                                                <DropdownMenuTrigger
-                                                                    asChild
-                                                                >
-                                                                    <Button
-                                                                        variant="ghost"
-                                                                        size="sm"
-                                                                        className="h-8 w-8 p-0"
-                                                                    >
-                                                                        <MoreVertical className="w-4 h-4" />
-                                                                    </Button>
-                                                                </DropdownMenuTrigger>
-                                                                <DropdownMenuContent align="end">
-                                                                    <DropdownMenuItem
-                                                                        onClick={() =>
-                                                                            handleEditDeal(
-                                                                                deal
-                                                                            )
-                                                                        }
-                                                                        className="cursor-pointer"
-                                                                    >
-                                                                        <Edit2 className="w-4 h-4 mr-2" />
-                                                                        Editar
-                                                                    </DropdownMenuItem>
-                                                                    <DropdownMenuItem
-                                                                        onClick={() =>
-                                                                            handleDeleteDeal(
-                                                                                deal.id
-                                                                            )
-                                                                        }
-                                                                        className="text-red-600 cursor-pointer"
-                                                                    >
-                                                                        <Trash2 className="w-4 h-4 mr-2" />
-                                                                        Excluir
-                                                                    </DropdownMenuItem>
-                                                                </DropdownMenuContent>
-                                                            </DropdownMenu>
-                                                        </div>
-                                                    </div>
-                                                    {deal.notes && (
-                                                        <p className="text-xs text-muted-foreground mt-2">
-                                                            {deal.notes}
-                                                        </p>
-                                                    )}
-                                                </Card>
+                                                    deal={deal}
+                                                    services={services}
+                                                    professionals={
+                                                        professionals
+                                                    }
+                                                    onEdit={handleEditDeal}
+                                                    onDelete={handleDeleteDeal}
+                                                />
                                             ))}
                                         </div>
                                     </div>

@@ -326,7 +326,7 @@ export const QuickResponsesManager = () => {
                     </div>
                 </div>
                 <Button onClick={() => openDialog()}>
-                    <Plus className="w-4 h-4 mr-2" />
+                    <Plus className="w-4 h-4" />
                     Nova Resposta
                 </Button>
             </div>
