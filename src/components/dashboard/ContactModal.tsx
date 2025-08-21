@@ -48,6 +48,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { Database } from "@/types/database.types";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 
 interface ContactModalProps {
     contact: Contact;
@@ -63,20 +64,16 @@ interface DealWithColumn {
     id: string;
     title: string;
     value: number;
-    status: string; // Manter como string para compatibilidade com o banco
+    status: string; 
     created_at: string;
-    expected_close_date: string | null;
+    appointment_datetime: string | null;
     notes: string | null;
-    currency: string;
-    pipeline_column_id: string | null;
+    professional_id: string | null;
     service_id: string | null;
-    pipeline_columns: {
-        name: string;
-        color: string;
-    } | null;
 }
 
 type Service = Database["public"]["Tables"]["services"]["Row"];
+type Professional = Database["public"]["Tables"]["professionals"]["Row"];
 type DealStatus = "open" | "won" | "lost";
 
 export const ContactModal = ({
@@ -89,6 +86,7 @@ export const ContactModal = ({
     const { toast } = useToast();
     const [deals, setDeals] = useState<DealWithColumn[]>([]);
     const [services, setServices] = useState<Service[]>([]);
+    const [professionals, setProfessionals] = useState<Professional[]>([]);
     const [loading, setLoading] = useState(true);
     const [isEditing, setIsEditing] = useState(false);
     const [editedContact, setEditedContact] = useState<Contact>(contact);
@@ -103,10 +101,9 @@ export const ContactModal = ({
         value: "",
         status: "open" as DealStatus,
         notes: "",
-        expected_close_date: "",
-        pipeline_column_id: null,
+        appointment_datetime: "",
+        professional_id: "",
         service_id: "",
-        currency: "BRL",
     });
 
     const formatWhatsAppNumber = (number: string) => {
@@ -225,10 +222,9 @@ export const ContactModal = ({
                 value: parseFloat(newDeal.value),
                 status: newDeal.status,
                 notes: newDeal.notes.trim() || null,
-                expected_close_date: newDeal.expected_close_date || null,
-                pipeline_column_id: newDeal.pipeline_column_id,
+                appointment_datetime: newDeal.appointment_datetime || null,
+                professional_id: newDeal.professional_id || null,
                 service_id: newDeal.service_id || null,
-                currency: newDeal.currency,
                 contact_id: contact.id,
                 user_id: user.id,
             };
@@ -243,12 +239,10 @@ export const ContactModal = ({
                     value,
                     status,
                     created_at,
-                    expected_close_date,
+                    appointment_datetime,
                     notes,
-                    currency,
-                    pipeline_column_id,
-                    service_id,
-                    pipeline_columns(name, color)
+                    professional_id,
+                    service_id
                 `
                 )
                 .single();
@@ -263,10 +257,9 @@ export const ContactModal = ({
                 value: "",
                 status: "open",
                 notes: "",
-                expected_close_date: "",
-                pipeline_column_id: null,
+                appointment_datetime: "",
+                professional_id: "",
                 service_id: "",
-                currency: "BRL",
             });
             setIsNewDealOpen(false);
 
@@ -298,7 +291,8 @@ export const ContactModal = ({
                 value: editingDeal.value,
                 status: editingDeal.status,
                 notes: editingDeal.notes?.trim() || null,
-                expected_close_date: editingDeal.expected_close_date || null,
+                appointment_datetime: editingDeal.appointment_datetime || null,
+                professional_id: editingDeal.professional_id || null,
                 service_id: editingDeal.service_id || null,
             };
 
@@ -314,12 +308,10 @@ export const ContactModal = ({
                     value,
                     status,
                     created_at,
-                    expected_close_date,
+                    appointment_datetime,
                     notes,
-                    currency,
-                    pipeline_column_id,
-                    service_id,
-                    pipeline_columns(name, color)
+                    professional_id,
+                    service_id
                 `
                 )
                 .single();
@@ -407,12 +399,10 @@ export const ContactModal = ({
                         value,
                         status,
                         created_at,
-                        expected_close_date,
+                        appointment_datetime,
                         notes,
-                        currency,
-                        pipeline_column_id,
-                        service_id,
-                        pipeline_columns(name, color)
+                        professional_id,
+                        service_id
                       `
                     )
                     .eq("contact_id", contact.id)
@@ -458,6 +448,32 @@ export const ContactModal = ({
         };
 
         fetchServices();
+    }, [user?.id]);
+
+    // Fetch professionals for deal creation/editing
+    useEffect(() => {
+        const fetchProfessionals = async () => {
+            if (!user?.id) return;
+
+            try {
+                const { data: professionalsData, error } = await supabase
+                    .from("professionals")
+                    .select("*")
+                    .eq("user_id", user.id)
+                    .order("name", { ascending: true });
+
+                if (error) {
+                    console.error("Error fetching professionals:", error);
+                    return;
+                }
+
+                setProfessionals(professionalsData || []);
+            } catch (error) {
+                console.error("Error fetching professionals:", error);
+            }
+        };
+
+        fetchProfessionals();
     }, [user?.id]);
 
     // Update editedContact when contact prop changes
@@ -878,6 +894,52 @@ export const ContactModal = ({
                             </Select>
                         </div>
                         <div>
+                            <Label htmlFor="deal-professional">Profissional</Label>
+                            <Select
+                                value={newDeal.professional_id}
+                                onValueChange={(value) =>
+                                    setNewDeal({
+                                        ...newDeal,
+                                        professional_id: value,
+                                    })
+                                }
+                                disabled={professionals.length === 0}
+                            >
+                                <SelectTrigger>
+                                    <SelectValue
+                                        placeholder={
+                                            professionals.length === 0
+                                                ? "Nenhum profissional cadastrado"
+                                                : "Selecione um profissional"
+                                        }
+                                    />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {professionals.length > 0 ? (
+                                        [...professionals]
+                                            .sort((a, b) =>
+                                                a.name.localeCompare(b.name)
+                                            )
+                                            .map((professional) => (
+                                                <SelectItem
+                                                    key={professional.id}
+                                                    value={professional.id}
+                                                >
+                                                    {professional.name}
+                                                </SelectItem>
+                                            ))
+                                    ) : (
+                                        <SelectItem
+                                            value="no-professional"
+                                            disabled
+                                        >
+                                            Nenhum profissional disponível
+                                        </SelectItem>
+                                    )}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div>
                             <Label htmlFor="deal-status">Status</Label>
                             <Select
                                 value={newDeal.status}
@@ -902,18 +964,17 @@ export const ContactModal = ({
                         </div>
                         <div>
                             <Label htmlFor="deal-date">
-                                Data Esperada de Fechamento
+                                Data e Horário do Agendamento
                             </Label>
-                            <Input
-                                id="deal-date"
-                                type="date"
-                                value={newDeal.expected_close_date}
-                                onChange={(e) =>
+                            <DateTimePicker
+                                selected={newDeal.appointment_datetime ? new Date(newDeal.appointment_datetime) : null}
+                                onChange={(date) => {
                                     setNewDeal({
                                         ...newDeal,
-                                        expected_close_date: e.target.value,
-                                    })
-                                }
+                                        appointment_datetime: date ? date.toISOString() : "",
+                                    });
+                                }}
+                                placeholder="Selecione data e horário"
                             />
                         </div>
                         <div>
@@ -1012,6 +1073,38 @@ export const ContactModal = ({
                                 </Select>
                             </div>
                             <div>
+                                <Label htmlFor="edit-deal-professional">
+                                    Profissional
+                                </Label>
+                                <Select
+                                    value={editingDeal.professional_id || ""}
+                                    onValueChange={(value) =>
+                                        setEditingDeal({
+                                            ...editingDeal,
+                                            professional_id: value || null,
+                                        })
+                                    }
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Selecione um profissional" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {[...professionals]
+                                            .sort((a, b) =>
+                                                a.name.localeCompare(b.name)
+                                            )
+                                            .map((professional) => (
+                                                <SelectItem
+                                                    key={professional.id}
+                                                    value={professional.id}
+                                                >
+                                                    {professional.name}
+                                                </SelectItem>
+                                            ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div>
                                 <Label htmlFor="edit-deal-status">Status</Label>
                                 <Select
                                     value={editingDeal.status}
@@ -1040,20 +1133,17 @@ export const ContactModal = ({
                             </div>
                             <div>
                                 <Label htmlFor="edit-deal-date">
-                                    Data Esperada de Fechamento
+                                    Data e Horário do Agendamento
                                 </Label>
-                                <Input
-                                    id="edit-deal-date"
-                                    type="date"
-                                    value={
-                                        editingDeal.expected_close_date || ""
-                                    }
-                                    onChange={(e) =>
+                                <DateTimePicker
+                                    selected={editingDeal.appointment_datetime ? new Date(editingDeal.appointment_datetime) : null}
+                                    onChange={(date) => {
                                         setEditingDeal({
                                             ...editingDeal,
-                                            expected_close_date: e.target.value,
-                                        })
-                                    }
+                                            appointment_datetime: date ? date.toISOString() : null,
+                                        });
+                                    }}
+                                    placeholder="Selecione data e horário"
                                 />
                             </div>
                             <div>

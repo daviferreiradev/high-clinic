@@ -11,7 +11,8 @@ supabase link --project-ref apmsbgwnnmbdzphrhmgf
 
 ## BANCO DE DADOS
 supabase db reset
-supabase functions deploy <nome_da_funcao>
+supabase functions deploy --no-verify-jwt
+supabase functions deploy <nome_da_funcao> --no-verify-jwt
 supabase db push
 supabase db diff (gerar migrations automaticamente)
 

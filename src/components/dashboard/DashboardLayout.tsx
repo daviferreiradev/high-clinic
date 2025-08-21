@@ -25,6 +25,7 @@ import { ContactsManager } from "./ContactsManager";
 import { TagsManager } from "./TagsManager";
 import { QuickResponsesManager } from "./QuickResponsesManager";
 import { ServicesManager } from "./ServicesManager";
+import { ProfessionalsPage } from "@/pages/ProfessionalsPage";
 import { AnalyticsView } from "./AnalyticsView";
 import { SettingsView } from "./SettingsView";
 import { HelpCenter } from "./HelpCenter";
@@ -46,6 +47,7 @@ export const DashboardLayout = () => {
         | "contacts"
         | "tags"
         | "services"
+        | "professionals"
         | "quick-responses"
     >("pipeline");
     const [showOnboarding, setShowOnboarding] = useState(false);
@@ -164,6 +166,8 @@ export const DashboardLayout = () => {
                 return <TagsManager />;
             case "services":
                 return <ServicesManager />;
+            case "professionals":
+                return <ProfessionalsPage />;
             case "quick-responses":
                 return <QuickResponsesManager />;
             case "analytics":
@@ -321,6 +325,29 @@ export const DashboardLayout = () => {
                             <Briefcase className="w-4 h-4 flex-shrink-0" />
                             {!sidebarCollapsed && (
                                 <span className="ml-2">Serviços</span>
+                            )}
+                        </Button>
+                        <Button
+                            variant={
+                                activeTab === "professionals"
+                                    ? "default"
+                                    : "ghost"
+                            }
+                            onClick={() => handleTabChange("professionals")}
+                            className={`w-full ${
+                                sidebarCollapsed
+                                    ? "justify-center px-0"
+                                    : "justify-start"
+                            } ${
+                                activeTab === "professionals"
+                                    ? ""
+                                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                            }`}
+                            title={sidebarCollapsed ? "Equipe" : ""}
+                        >
+                            <Users className="w-4 h-4 flex-shrink-0" />
+                            {!sidebarCollapsed && (
+                                <span className="ml-2">Equipe</span>
                             )}
                         </Button>
                         <Button

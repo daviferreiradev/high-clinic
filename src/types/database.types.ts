@@ -144,13 +144,12 @@ export type Database = {
       }
       deals: {
         Row: {
+          appointment_datetime: string | null
           contact_id: string
           created_at: string | null
-          currency: string | null
-          expected_close_date: string | null
           id: string
           notes: string | null
-          pipeline_column_id: string | null
+          professional_id: string | null
           service_id: string | null
           status: string | null
           title: string
@@ -159,13 +158,12 @@ export type Database = {
           value: number | null
         }
         Insert: {
+          appointment_datetime?: string | null
           contact_id: string
           created_at?: string | null
-          currency?: string | null
-          expected_close_date?: string | null
           id?: string
           notes?: string | null
-          pipeline_column_id?: string | null
+          professional_id?: string | null
           service_id?: string | null
           status?: string | null
           title: string
@@ -174,13 +172,12 @@ export type Database = {
           value?: number | null
         }
         Update: {
+          appointment_datetime?: string | null
           contact_id?: string
           created_at?: string | null
-          currency?: string | null
-          expected_close_date?: string | null
           id?: string
           notes?: string | null
-          pipeline_column_id?: string | null
+          professional_id?: string | null
           service_id?: string | null
           status?: string | null
           title?: string
@@ -197,10 +194,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "deals_pipeline_column_id_fkey"
-            columns: ["pipeline_column_id"]
+            foreignKeyName: "deals_professional_id_fkey"
+            columns: ["professional_id"]
             isOneToOne: false
-            referencedRelation: "pipeline_columns"
+            referencedRelation: "professionals"
             referencedColumns: ["id"]
           },
           {
@@ -288,6 +285,36 @@ export type Database = {
           name?: string
           position?: number
           updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      professionals: {
+        Row: {
+          created_at: string
+          email: string | null
+          id: string
+          name: string
+          phone: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name: string
+          phone?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name?: string
+          phone?: string | null
+          updated_at?: string
           user_id?: string
         }
         Relationships: []

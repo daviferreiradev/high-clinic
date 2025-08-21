@@ -40,9 +40,12 @@ import {
     MoreVertical,
 } from "lucide-react";
 import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { Database } from "@/types/database.types";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 
 type Service = Database["public"]["Tables"]["services"]["Row"];
+type Professional = Database["public"]["Tables"]["professionals"]["Row"];
 type DealStatus = "open" | "won" | "lost";
 
 interface Contact {
@@ -59,12 +62,11 @@ interface Deal {
     value: number;
     status: DealStatus;
     notes: string | null;
-    expected_close_date: string | null;
+    appointment_datetime: string | null;
     contact_id: string;
     user_id: string;
-    pipeline_column_id: string | null;
+    professional_id: string | null;
     service_id: string | null;
-    currency: string;
     created_at: string;
     updated_at: string;
 }
@@ -73,6 +75,7 @@ interface DealsPanelProps {
     contact: Contact;
     deals: Deal[];
     services: Service[];
+    professionals: Professional[];
     onCreateDeal: (
         dealData: Omit<
             Deal,
@@ -95,6 +98,7 @@ export const DealsPanel = ({
     contact,
     deals,
     services,
+    professionals,
     onCreateDeal,
     onUpdateDeal,
     onDeleteDeal,
@@ -107,10 +111,9 @@ export const DealsPanel = ({
         value: "",
         status: "open" as DealStatus,
         notes: "",
-        expected_close_date: "",
-        pipeline_column_id: null,
+        appointment_datetime: "",
+        professional_id: "",
         service_id: "",
-        currency: "BRL",
     });
 
     const handleCreateDeal = () => {
@@ -121,10 +124,9 @@ export const DealsPanel = ({
             value: parseFloat(newDeal.value),
             status: newDeal.status,
             notes: newDeal.notes.trim() || null,
-            expected_close_date: newDeal.expected_close_date || null,
-            pipeline_column_id: newDeal.pipeline_column_id,
+            appointment_datetime: newDeal.appointment_datetime || null,
+            professional_id: newDeal.professional_id || null,
             service_id: newDeal.service_id || null,
-            currency: newDeal.currency,
         };
 
         onCreateDeal(dealData);
@@ -135,10 +137,9 @@ export const DealsPanel = ({
             value: "",
             status: "open",
             notes: "",
-            expected_close_date: "",
-            pipeline_column_id: null,
+            appointment_datetime: "",
+            professional_id: "",
             service_id: "",
-            currency: "BRL",
         });
         setIsNewDealOpen(false);
     };
@@ -161,9 +162,11 @@ export const DealsPanel = ({
         if (editingDeal.status) updatedData.status = editingDeal.status;
         if (editingDeal.notes !== undefined)
             updatedData.notes = editingDeal.notes?.trim() || null;
-        if (editingDeal.expected_close_date !== undefined)
-            updatedData.expected_close_date =
-                editingDeal.expected_close_date || null;
+        if (editingDeal.appointment_datetime !== undefined)
+            updatedData.appointment_datetime =
+                editingDeal.appointment_datetime || null;
+        if (editingDeal.professional_id !== undefined)
+            updatedData.professional_id = editingDeal.professional_id || null;
         if (editingDeal.service_id !== undefined)
             updatedData.service_id = editingDeal.service_id || null;
 
@@ -237,11 +240,11 @@ export const DealsPanel = ({
                     >
                         <DialogTrigger asChild>
                             <Button size="sm">
-                                <Plus className="w-4 h-4 mr-2" />
-                                Novo
+                                <Plus className="w-4 h-4" />
+                                Novo Negócio
                             </Button>
                         </DialogTrigger>
-                        <DialogContent className="sm:max-w-[425px]">
+                        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
                             <DialogHeader>
                                 <DialogTitle>Criar Novo Negócio</DialogTitle>
                             </DialogHeader>
@@ -354,20 +357,73 @@ export const DealsPanel = ({
                                     </Select>
                                 </div>
                                 <div className="grid gap-2">
-                                    <Label htmlFor="expected_date">
-                                        Data Esperada
+                                    <Label htmlFor="professional">
+                                        Profissional
                                     </Label>
-                                    <Input
-                                        id="expected_date"
-                                        type="date"
-                                        value={newDeal.expected_close_date}
-                                        onChange={(e) =>
+                                    <Select
+                                        value={newDeal.professional_id}
+                                        onValueChange={(value) =>
                                             setNewDeal({
                                                 ...newDeal,
-                                                expected_close_date:
-                                                    e.target.value,
+                                                professional_id: value,
                                             })
                                         }
+                                        disabled={professionals.length === 0}
+                                    >
+                                        <SelectTrigger>
+                                            <SelectValue
+                                                placeholder={
+                                                    professionals.length === 0
+                                                        ? "Nenhum profissional cadastrado"
+                                                        : "Selecione um profissional"
+                                                }
+                                            />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {professionals.length > 0 ? (
+                                                [...professionals]
+                                                    .sort((a, b) =>
+                                                        a.name.localeCompare(
+                                                            b.name
+                                                        )
+                                                    )
+                                                    .map((professional) => (
+                                                        <SelectItem
+                                                            key={
+                                                                professional.id
+                                                            }
+                                                            value={
+                                                                professional.id
+                                                            }
+                                                        >
+                                                            {professional.name}
+                                                        </SelectItem>
+                                                    ))
+                                            ) : (
+                                                <SelectItem
+                                                    value="no-professional"
+                                                    disabled
+                                                >
+                                                    Nenhum profissional
+                                                    disponível
+                                                </SelectItem>
+                                            )}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="appointment_datetime">
+                                        Data e Horário do Agendamento
+                                    </Label>
+                                    <DateTimePicker
+                                        selected={newDeal.appointment_datetime ? new Date(newDeal.appointment_datetime) : null}
+                                        onChange={(date) => {
+                                            setNewDeal({
+                                                ...newDeal,
+                                                appointment_datetime: date ? date.toISOString() : "",
+                                            });
+                                        }}
+                                        placeholder="Selecione data e horário"
                                     />
                                 </div>
                                 <div className="grid gap-2">
@@ -405,7 +461,7 @@ export const DealsPanel = ({
                         open={isEditDealOpen}
                         onOpenChange={setIsEditDealOpen}
                     >
-                        <DialogContent className="sm:max-w-[425px]">
+                        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
                             <DialogHeader>
                                 <DialogTitle>Editar Negócio</DialogTitle>
                             </DialogHeader>
@@ -512,23 +568,60 @@ export const DealsPanel = ({
                                         </Select>
                                     </div>
                                     <div className="grid gap-2">
-                                        <Label htmlFor="edit-expected_date">
-                                            Data Esperada
+                                        <Label htmlFor="edit-professional">
+                                            Profissional
                                         </Label>
-                                        <Input
-                                            id="edit-expected_date"
-                                            type="date"
+                                        <Select
                                             value={
-                                                editingDeal.expected_close_date ||
+                                                editingDeal.professional_id ||
                                                 ""
                                             }
-                                            onChange={(e) =>
+                                            onValueChange={(value) =>
                                                 setEditingDeal({
                                                     ...editingDeal,
-                                                    expected_close_date:
-                                                        e.target.value,
+                                                    professional_id:
+                                                        value || null,
                                                 })
                                             }
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Selecione um profissional" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {[...professionals]
+                                                    .sort((a, b) =>
+                                                        a.name.localeCompare(
+                                                            b.name
+                                                        )
+                                                    )
+                                                    .map((professional) => (
+                                                        <SelectItem
+                                                            key={
+                                                                professional.id
+                                                            }
+                                                            value={
+                                                                professional.id
+                                                            }
+                                                        >
+                                                            {professional.name}
+                                                        </SelectItem>
+                                                    ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="edit-appointment_datetime">
+                                            Data e Horário do Agendamento
+                                        </Label>
+                                        <DateTimePicker
+                                            selected={editingDeal.appointment_datetime ? new Date(editingDeal.appointment_datetime) : null}
+                                            onChange={(date) => {
+                                                setEditingDeal({
+                                                    ...editingDeal,
+                                                    appointment_datetime: date ? date.toISOString() : null,
+                                                });
+                                            }}
+                                            placeholder="Selecione data e horário"
                                         />
                                     </div>
                                     <div className="grid gap-2">
@@ -629,15 +722,15 @@ export const DealsPanel = ({
                                                                 deal.value
                                                             )}
                                                         </p>
-                                                        {deal.expected_close_date && (
+                                                        {deal.appointment_datetime && (
                                                             <div className="flex items-center space-x-1 mt-1">
                                                                 <Calendar className="w-3 h-3 text-muted-foreground" />
                                                                 <span className="text-xs text-muted-foreground">
                                                                     {format(
                                                                         new Date(
-                                                                            deal.expected_close_date
+                                                                            deal.appointment_datetime
                                                                         ),
-                                                                        "dd/MM/yyyy"
+                                                                        "dd/MM/yyyy HH:mm"
                                                                     )}
                                                                 </span>
                                                             </div>

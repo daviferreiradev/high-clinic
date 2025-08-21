@@ -29,6 +29,7 @@ import { DealsPanel } from "@/components/dashboard/chat/DealsPanel";
 import { Database } from "@/types/database.types";
 
 type Service = Database["public"]["Tables"]["services"]["Row"];
+type Professional = Database["public"]["Tables"]["professionals"]["Row"];
 
 interface Contact {
     id: string;
@@ -57,12 +58,11 @@ interface Deal {
     value: number;
     status: "open" | "won" | "lost";
     notes: string | null;
-    expected_close_date: string | null;
+    appointment_datetime: string | null;
     contact_id: string;
     user_id: string;
-    pipeline_column_id: string | null;
+    professional_id: string | null;
     service_id: string | null;
-    currency: string;
     created_at: string;
     updated_at: string;
 }
@@ -82,6 +82,7 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
     const [messages, setMessages] = useState<Message[]>([]);
     const [deals, setDeals] = useState<Deal[]>([]);
     const [services, setServices] = useState<Service[]>([]);
+    const [professionals, setProfessionals] = useState<Professional[]>([]);
     const [searchTerm, setSearchTerm] = useState("");
     const [loading, setLoading] = useState(true);
 
@@ -172,13 +173,30 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
         }
     }, [user?.id]);
 
+    const loadProfessionals = useCallback(async () => {
+        try {
+            const { data, error } = await supabase
+                .from("professionals")
+                .select("*")
+                .eq("user_id", user?.id)
+                .order("name", { ascending: true });
+
+            if (error) throw error;
+            setProfessionals(data || []);
+        } catch (error) {
+            console.error("Erro ao carregar profissionais:", error);
+            // Don't show toast for professionals error since it's optional
+        }
+    }, [user?.id]);
+
     // Carregar contatos e serviços
     useEffect(() => {
         if (user) {
             loadContacts();
             loadServices();
+            loadProfessionals();
         }
-    }, [user, loadContacts, loadServices]);
+    }, [user, loadContacts, loadServices, loadProfessionals]);
 
     // Definir contato inicial quando fornecido via props ou navigation state
     useEffect(() => {
@@ -609,6 +627,7 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
                             contact={selectedContact}
                             deals={deals}
                             services={services}
+                            professionals={professionals}
                             onCreateDeal={createDeal}
                             onUpdateDeal={updateDeal}
                             onDeleteDeal={deleteDeal}
