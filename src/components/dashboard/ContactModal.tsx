@@ -48,6 +48,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { Database } from "@/types/database.types";
+import { formatPhoneNumber } from "@/lib/phone-utils";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
 
 interface ContactModalProps {
@@ -64,7 +65,7 @@ interface DealWithColumn {
     id: string;
     title: string;
     value: number;
-    status: string; 
+    status: string;
     created_at: string;
     appointment_datetime: string | null;
     notes: string | null;
@@ -105,18 +106,6 @@ export const ContactModal = ({
         professional_id: "",
         service_id: "",
     });
-
-    const formatWhatsAppNumber = (number: string) => {
-        const cleaned = number.replace(/\D/g, "");
-        if (cleaned.length === 13 && cleaned.startsWith("55")) {
-            const formatted = cleaned.slice(2);
-            return `(${formatted.slice(0, 2)}) ${formatted.slice(
-                2,
-                7
-            )}-${formatted.slice(7)}`;
-        }
-        return number;
-    };
 
     const getContactInitials = (name: string) => {
         if (!name || name.trim() === "") return "?";
@@ -513,7 +502,7 @@ export const ContactModal = ({
                                         className="text-sm font-normal"
                                         style={{ color: "#727272" }}
                                     >
-                                        {formatWhatsAppNumber(
+                                        {formatPhoneNumber(
                                             contact.whatsapp_number
                                         )}
                                     </p>
@@ -686,13 +675,6 @@ export const ContactModal = ({
                                     <span>Negócios ({deals.length})</span>
                                 </h3>
                                 <div className="flex items-center space-x-2">
-                                    <Button
-                                        size="sm"
-                                        onClick={() => setIsNewDealOpen(true)}
-                                    >
-                                        <Plus className="w-4 h-4 mr-1" />
-                                        Novo Negócio
-                                    </Button>
                                     {deals.length > 0 && (
                                         <Badge
                                             variant="outline"
@@ -702,6 +684,13 @@ export const ContactModal = ({
                                             {formatCurrency(totalDealsValue)}
                                         </Badge>
                                     )}
+                                    <Button
+                                        size="sm"
+                                        onClick={() => setIsNewDealOpen(true)}
+                                    >
+                                        <Plus className="w-4 h-4" />
+                                        Novo Negócio
+                                    </Button>
                                 </div>
                             </div>
 
@@ -894,7 +883,9 @@ export const ContactModal = ({
                             </Select>
                         </div>
                         <div>
-                            <Label htmlFor="deal-professional">Profissional</Label>
+                            <Label htmlFor="deal-professional">
+                                Profissional
+                            </Label>
                             <Select
                                 value={newDeal.professional_id}
                                 onValueChange={(value) =>
@@ -967,11 +958,17 @@ export const ContactModal = ({
                                 Data e Horário do Agendamento
                             </Label>
                             <DateTimePicker
-                                selected={newDeal.appointment_datetime ? new Date(newDeal.appointment_datetime) : null}
+                                selected={
+                                    newDeal.appointment_datetime
+                                        ? new Date(newDeal.appointment_datetime)
+                                        : null
+                                }
                                 onChange={(date) => {
                                     setNewDeal({
                                         ...newDeal,
-                                        appointment_datetime: date ? date.toISOString() : "",
+                                        appointment_datetime: date
+                                            ? date.toISOString()
+                                            : "",
                                     });
                                 }}
                                 placeholder="Selecione data e horário"
@@ -1136,11 +1133,19 @@ export const ContactModal = ({
                                     Data e Horário do Agendamento
                                 </Label>
                                 <DateTimePicker
-                                    selected={editingDeal.appointment_datetime ? new Date(editingDeal.appointment_datetime) : null}
+                                    selected={
+                                        editingDeal.appointment_datetime
+                                            ? new Date(
+                                                  editingDeal.appointment_datetime
+                                              )
+                                            : null
+                                    }
                                     onChange={(date) => {
                                         setEditingDeal({
                                             ...editingDeal,
-                                            appointment_datetime: date ? date.toISOString() : null,
+                                            appointment_datetime: date
+                                                ? date.toISOString()
+                                                : null,
                                         });
                                     }}
                                     placeholder="Selecione data e horário"

@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Contact, ContactTag, Tag } from "@/types/dashboard";
+import { formatPhoneNumber } from "@/lib/phone-utils";
 
 interface ContactsManagerProps {
     onOpenChat?: (
@@ -295,19 +296,6 @@ export const ContactsManager = ({ onOpenChat }: ContactsManagerProps) => {
             fetchContacts();
         }
     }, [filters, user, fetchContacts]);
-
-    const formatWhatsAppNumber = (number: string) => {
-        // Remove o código do país se existir
-        const cleanNumber = number.replace(/^55/, "");
-        // Formato: (xx) xxxxx-xxxx
-        if (cleanNumber.length === 11) {
-            return `(${cleanNumber.slice(0, 2)}) ${cleanNumber.slice(
-                2,
-                7
-            )}-${cleanNumber.slice(7)}`;
-        }
-        return number;
-    };
 
     const getContactInitials = (name: string | null) => {
         if (!name) return "?";
@@ -619,7 +607,7 @@ export const ContactsManager = ({ onOpenChat }: ContactsManagerProps) => {
                                                     <div className="flex items-center text-sm text-muted-foreground">
                                                         <Smartphone className="w-4 h-4 mr-1 flex-shrink-0" />
                                                         <span className="truncate">
-                                                            {formatWhatsAppNumber(
+                                                            {formatPhoneNumber(
                                                                 contact.whatsapp_number
                                                             )}
                                                         </span>

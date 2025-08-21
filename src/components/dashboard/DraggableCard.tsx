@@ -11,6 +11,7 @@ import { ptBR } from "date-fns/locale";
 import { Separator } from "@/components/ui/separator";
 import { ContactTagsManager } from "./ContactTagsManager";
 import { Deal, Contact } from "@/types/dashboard";
+import { formatPhoneNumber } from "@/lib/phone-utils";
 
 interface DraggableCardProps {
     deal: Deal;
@@ -18,7 +19,6 @@ interface DraggableCardProps {
     onContactDetails: (contact: Contact) => void;
     formatCurrency: (value: number) => string;
     getContactInitials: (name: string) => string;
-    formatWhatsAppNumber: (number: string) => string;
 }
 
 export const DraggableCard = memo(
@@ -28,7 +28,6 @@ export const DraggableCard = memo(
         onContactDetails,
         formatCurrency,
         getContactInitials,
-        formatWhatsAppNumber,
     }: DraggableCardProps) => {
         const {
             attributes,
@@ -72,7 +71,7 @@ export const DraggableCard = memo(
                                             {deal.contact.name || "Sem nome"}
                                         </h4>
                                         <p className="text-xs text-muted-foreground">
-                                            {formatWhatsAppNumber(
+                                            {formatPhoneNumber(
                                                 deal.contact.whatsapp_number
                                             )}
                                         </p>

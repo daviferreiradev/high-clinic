@@ -20,6 +20,7 @@ import { QuickResponseModal } from "./QuickResponseModal";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Database } from "@/types/database.types";
+import { formatPhoneNumber } from "@/lib/phone-utils";
 
 type QuickResponse = Database["public"]["Tables"]["quick_responses"]["Row"];
 
@@ -334,17 +335,6 @@ export const ChatMessages = ({
                 .slice(0, 2);
         }
         return number.slice(-2);
-    };
-
-    const formatPhoneNumber = (number: string) => {
-        const cleaned = number.replace(/\D/g, "");
-        if (cleaned.length === 13 && cleaned.startsWith("55")) {
-            const ddd = cleaned.substring(2, 4);
-            const prefix = cleaned.substring(4, 9);
-            const suffix = cleaned.substring(9);
-            return `+55 (${ddd}) ${prefix}-${suffix}`;
-        }
-        return number;
     };
 
     const formatMessageTime = (timestamp: string) => {

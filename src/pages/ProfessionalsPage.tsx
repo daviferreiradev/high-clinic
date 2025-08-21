@@ -32,6 +32,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { toast } from "@/hooks/use-toast";
 import { Database } from "@/types/database.types";
+import { formatPhoneNumber } from "@/lib/phone-utils";
 
 type Professional = Database["public"]["Tables"]["professionals"]["Row"];
 
@@ -349,7 +350,7 @@ export const ProfessionalsPage = () => {
                                                 <div className="flex items-center space-x-1 text-sm text-muted-foreground">
                                                     <Phone className="w-4 h-4" />
                                                     <span>
-                                                        {professional.phone}
+                                                        {formatPhoneNumber(professional.phone)}
                                                     </span>
                                                 </div>
                                             )}

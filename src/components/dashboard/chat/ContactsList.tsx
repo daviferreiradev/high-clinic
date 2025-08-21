@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Phone, User } from "lucide-react";
+import { formatPhoneNumber } from "@/lib/phone-utils";
 
 interface Contact {
     id: string;
@@ -36,17 +37,6 @@ export const ContactsList = ({
                 .slice(0, 2);
         }
         return number.slice(-2);
-    };
-
-    const formatPhoneNumber = (number: string) => {
-        const cleaned = number.replace(/\D/g, "");
-        if (cleaned.length === 13 && cleaned.startsWith("55")) {
-            const ddd = cleaned.substring(2, 4);
-            const prefix = cleaned.substring(4, 9);
-            const suffix = cleaned.substring(9);
-            return `+55 (${ddd}) ${prefix}-${suffix}`;
-        }
-        return number;
     };
 
     if (loading) {
@@ -115,7 +105,7 @@ export const ContactsList = ({
                                     </span>
                                 </div>
                                 <div className="flex items-center space-x-1">
-                                    <Phone className="w-3 h-3 text-muted-foreground" />
+                                    <Phone className="w-3 h-3 mr-1 text-muted-foreground" />
                                     <span className="text-xs text-muted-foreground truncate">
                                         {formatPhoneNumber(
                                             contact.whatsapp_number

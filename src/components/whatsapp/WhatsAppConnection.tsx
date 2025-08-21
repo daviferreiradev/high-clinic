@@ -31,6 +31,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { formatPhoneNumber } from "@/lib/phone-utils";
 
 interface WhatsAppConnectionProps {
     onConnectionChange?: (isConnected: boolean) => void;
@@ -400,21 +401,6 @@ export const WhatsAppConnection = ({
                     </Badge>
                 );
         }
-    };
-
-    const formatPhoneNumber = (number: string) => {
-        if (!number) return "";
-
-        // Formatar número brasileiro
-        if (number.startsWith("55") && number.length === 13) {
-            const re = /^55(\d{2})(\d{5})(\d{4})$/;
-            const m = re.exec(number);
-            if (m) {
-                return `+55 (${m[1]}) ${m[2]}-${m[3]}`;
-            }
-        }
-
-        return `+${number}`;
     };
 
     return (

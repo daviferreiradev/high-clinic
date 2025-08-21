@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { X, Wifi, WifiOff, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ChatMessages } from "@/components/dashboard/chat/ChatMessages";
+import { formatPhoneNumber } from "@/lib/phone-utils";
 
 interface Contact {
     id: string;
@@ -50,18 +51,6 @@ export const ChatModal = ({ contact, onClose }: ChatModalProps) => {
             .join("")
             .toUpperCase()
             .slice(0, 2);
-    };
-
-    const formatWhatsAppNumber = (number: string) => {
-        const cleaned = number.replace(/\D/g, "");
-        if (cleaned.length === 13 && cleaned.startsWith("55")) {
-            const formatted = cleaned.slice(2);
-            return `(${formatted.slice(0, 2)}) ${formatted.slice(
-                2,
-                7
-            )}-${formatted.slice(7)}`;
-        }
-        return number;
     };
 
     const fetchMessages = useCallback(async () => {
@@ -225,7 +214,7 @@ export const ChatModal = ({ contact, onClose }: ChatModalProps) => {
                                 </h3>
                                 <div className="flex items-center space-x-2">
                                     <p className="text-sm text-muted-foreground">
-                                        {formatWhatsAppNumber(
+                                        {formatPhoneNumber(
                                             contact.whatsapp_number
                                         )}
                                     </p>
