@@ -1,17 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { MessageSquare, Users, TrendingUp, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 export const AuthForm = () => {
     const [loading, setLoading] = useState(false);
@@ -19,7 +11,39 @@ export const AuthForm = () => {
     const [password, setPassword] = useState("");
     const [showForgotPassword, setShowForgotPassword] = useState(false);
     const [resetLoading, setResetLoading] = useState(false);
+    const [currentSlide, setCurrentSlide] = useState(0);
     const { toast } = useToast();
+
+    // Dados dos slides do carrossel
+    const slides = [
+        {
+            title: "Gestão Inteligente de Clínicas",
+            subtitle: "CRM Completo para Profissionais da Saúde",
+            description:
+                "Organize pacientes, agendamentos e finanças em uma plataforma única e intuitiva.",
+        },
+        {
+            title: "Automação com IA",
+            subtitle: "Agentes Inteligentes para Atendimento",
+            description:
+                "Chatbots avançados que respondem dúvidas, agendam consultas e qualificam leads automaticamente.",
+        },
+        {
+            title: "WhatsApp Business Integrado",
+            subtitle: "Comunicação Direta com Pacientes",
+            description:
+                "Envie lembretes, confirmações e orientações direto pelo WhatsApp de forma automatizada.",
+        },
+    ];
+
+    // Auto-avançar slides a cada 5 segundos
+    useEffect(() => {
+        const interval = setInterval(() => {
+            setCurrentSlide((prev) => (prev + 1) % slides.length);
+        }, 5000);
+
+        return () => clearInterval(interval);
+    }, [slides.length]);
 
     const handleSignIn = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -110,160 +134,199 @@ export const AuthForm = () => {
     };
 
     return (
-        <div className="min-h-screen bg-gradient-background flex items-center justify-center p-4">
-            <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
-                {/* Hero Section */}
-                <div className="space-y-6 text-center lg:text-left">
-                    <div className="space-y-4">
-                        <h1 className="text-4xl lg:text-5xl font-bold">
-                            <span className="gradient-text">HighClinic</span>
+        <div className="min-h-screen flex">
+            {/* Left Side - Dark Gradient Background */}
+            <div
+                className="hidden lg:flex lg:w-1/2 items-center justify-center p-12 relative"
+                style={{
+                    background: `radial-gradient(circle at top right, #42361E 0%, #09070A 70%)`,
+                }}
+            >
+                <div className="text-center space-y-8 flex flex-col items-center">
+                    {/* Logo */}
+                    <div className="w-16 h-16 bg-[#252A32] rounded-2xl flex items-center justify-center shadow-lg">
+                        <img
+                            src="/high-clinic-white.svg"
+                            width={32}
+                            height={32}
+                            alt=""
+                        />
+                    </div>
+
+                    {/* Carrossel de Conteúdo */}
+                    <div className="space-y-4 text-center max-w-lg transition-all duration-500">
+                        <h1 className="text-3xl font-semibold text-white text-center">
+                            {slides[currentSlide].title}
+                            <br />
+                            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#AD875C] to-[#D4A574]">
+                                {slides[currentSlide].subtitle
+                                    .split(" ")
+                                    .slice(-2)
+                                    .join(" ")}
+                            </span>
                         </h1>
-                        <p className="text-xl text-muted-foreground">
-                            A plataforma completa para clínicas e consultórios
-                            de profissionais da área da saúde.
+                        <p className="text-gray-400 text-lg text-center mx-auto">
+                            {slides[currentSlide].description}
                         </p>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-8">
-                        <div className="flex flex-col items-center space-y-2 p-4 bg-card rounded-lg shadow-card text-center">
-                            <MessageSquare className="w-8 h-8 text-primary" />
-                            <span className="font-medium">WhatsApp</span>
-                            <span className="text-sm text-muted-foreground">
-                                Integração completa
-                            </span>
-                        </div>
-                        <div className="flex flex-col items-center space-y-2 p-4 bg-card rounded-lg shadow-card text-center">
-                            <Users className="w-8 h-8 text-primary" />
-                            <span className="font-medium">Leads</span>
-                            <span className="text-sm text-muted-foreground">
-                                Gestão inteligente
-                            </span>
-                        </div>
-                        <div className="flex flex-col items-center space-y-2 p-4 bg-card rounded-lg shadow-card text-center">
-                            <TrendingUp className="w-8 h-8 text-primary" />
-                            <span className="font-medium">Vendas</span>
-                            <span className="text-sm text-muted-foreground">
-                                Aumento de faturamento
-                            </span>
-                        </div>
+                    {/* Dots indicator - Clicáveis */}
+                    <div className="flex space-x-2 justify-center">
+                        {slides.map((_, index) => (
+                            <button
+                                key={index}
+                                onClick={() => setCurrentSlide(index)}
+                                className={`w-2 h-2 rounded-full transition-all duration-300 ${
+                                    index === currentSlide
+                                        ? "bg-[#AD875C] w-8"
+                                        : "bg-gray-500 hover:bg-gray-400"
+                                }`}
+                            />
+                        ))}
                     </div>
                 </div>
+            </div>
 
-                {/* Auth Form */}
-                <Card className="w-full max-w-md mx-auto shadow-elevated">
-                    <CardHeader className="space-y-1">
-                        <CardTitle className="text-2xl text-center">
+            {/* Right Side - Login Form */}
+            <div className="w-full lg:w-1/2 bg-white flex items-center justify-center p-8">
+                <div className="w-full max-w-md space-y-8 text-center">
+                    {/* Welcome Message */}
+                    <div className="space-y-2 text-center">
+                        <h2 className="text-3xl font-semibold text-gray-900 text-center">
                             {showForgotPassword
                                 ? "Recuperar Senha"
-                                : "Acesse sua conta"}
-                        </CardTitle>
-                        <CardDescription className="text-center">
+                                : "Bem-vindo de volta ao HighClinic!"}
+                        </h2>
+                        <p className="text-gray-600 text-center">
                             {showForgotPassword
                                 ? "Digite seu email para receber as instruções de recuperação"
-                                : "Faça login para acessar o sistema"}
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        {showForgotPassword ? (
-                            <form
-                                onSubmit={handleForgotPassword}
-                                className="space-y-4"
-                            >
-                                <div className="space-y-2">
-                                    <Label htmlFor="reset-email">Email</Label>
-                                    <Input
-                                        id="reset-email"
-                                        type="email"
-                                        placeholder="seu@email.com"
-                                        value={email}
-                                        onChange={(e) =>
-                                            setEmail(e.target.value)
-                                        }
-                                        required
-                                    />
-                                </div>
-                                <div className="flex flex-col space-y-2">
-                                    <Button
-                                        type="submit"
-                                        className="w-full"
-                                        disabled={resetLoading}
-                                    >
-                                        {resetLoading ? (
-                                            <>
-                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                Enviando...
-                                            </>
-                                        ) : (
-                                            "Enviar email de recuperação"
-                                        )}
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        onClick={() =>
-                                            setShowForgotPassword(false)
-                                        }
-                                        className="w-full"
-                                    >
-                                        Voltar ao login
-                                    </Button>
-                                </div>
-                            </form>
-                        ) : (
-                            <form onSubmit={handleSignIn} className="space-y-4">
-                                <div className="space-y-2">
-                                    <Label htmlFor="email">Email</Label>
-                                    <Input
-                                        id="email"
-                                        type="email"
-                                        placeholder="seu@email.com"
-                                        value={email}
-                                        onChange={(e) =>
-                                            setEmail(e.target.value)
-                                        }
-                                        required
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="password">Senha</Label>
-                                    <Input
-                                        id="password"
-                                        type="password"
-                                        placeholder="Sua senha"
-                                        value={password}
-                                        onChange={(e) =>
-                                            setPassword(e.target.value)
-                                        }
-                                        required
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setShowForgotPassword(true)
-                                        }
-                                        className="text-sm text-primary hover:text-primary/80 hover:underline self-start"
-                                    >
-                                        Esqueci a senha
-                                    </button>
-                                </div>
+                                : "Por favor, insira seus dados para entrar na sua conta"}
+                        </p>
+                    </div>
+
+                    {/* Form */}
+                    {showForgotPassword ? (
+                        <form
+                            onSubmit={handleForgotPassword}
+                            className="space-y-6"
+                        >
+                            <div>
+                                <label
+                                    htmlFor="reset-email"
+                                    className="block text-sm font-medium text-gray-700 mb-2 text-left"
+                                >
+                                    Email
+                                </label>
+                                <Input
+                                    id="reset-email"
+                                    type="email"
+                                    placeholder="seuemail@mail.com"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
+                                    required
+                                />
+                            </div>
+
+                            <div className="space-y-4">
                                 <Button
                                     type="submit"
-                                    className="w-full"
-                                    disabled={loading}
+                                    disabled={resetLoading}
+                                    className="w-full bg-[#AD875C] hover:bg-[#AD875C]/90 text-white py-3 px-4 rounded-lg font-medium transition-all duration-200 transform hover:scale-[1.02]"
                                 >
-                                    {loading ? (
+                                    {resetLoading ? (
                                         <>
                                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                            Entrando...
+                                            Enviando...
                                         </>
                                     ) : (
-                                        "Entrar"
+                                        "Enviar email de recuperação"
                                     )}
                                 </Button>
-                            </form>
-                        )}
-                    </CardContent>
-                </Card>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setShowForgotPassword(false)}
+                                    className="w-full text-gray-600 py-2 hover:text-gray-800 transition-colors duration-200"
+                                >
+                                    Voltar ao login
+                                </button>
+                            </div>
+                        </form>
+                    ) : (
+                        <form onSubmit={handleSignIn} className="space-y-6">
+                            <div>
+                                <label
+                                    htmlFor="email"
+                                    className="block text-sm font-medium text-gray-700 mb-2 text-left"
+                                >
+                                    Email
+                                </label>
+                                <Input
+                                    id="email"
+                                    type="email"
+                                    placeholder="seuemail@mail.com"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
+                                    required
+                                />
+                            </div>
+
+                            <div>
+                                <label
+                                    htmlFor="password"
+                                    className="block text-sm font-medium text-gray-700 mb-2 text-left"
+                                >
+                                    Senha
+                                </label>
+                                <Input
+                                    id="password"
+                                    type="password"
+                                    placeholder="Mínimo de 6 caracteres"
+                                    value={password}
+                                    onChange={(e) =>
+                                        setPassword(e.target.value)
+                                    }
+                                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
+                                    required
+                                />
+                            </div>
+
+                            <div className="flex items-center justify-between">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowForgotPassword(true)}
+                                    className="text-sm text-[#AD875C] hover:text-[#7F6140] hover:underline transition-colors duration-200"
+                                >
+                                    Esqueceu a senha?
+                                </button>
+                            </div>
+
+                            <Button
+                                type="submit"
+                                disabled={loading}
+                                className="w-full bg-[#AD875C] hover:bg-[#AD875C]/90 text-white py-3 px-4 rounded-lg font-medium transition-all duration-200 transform hover:scale-[1.02]"
+                            >
+                                {loading ? (
+                                    <>
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                        Entrando...
+                                    </>
+                                ) : (
+                                    "Entrar"
+                                )}
+                            </Button>
+                        </form>
+                    )}
+
+                    {/* Footer */}
+                    <div className="text-left">
+                        <p className="text-sm text-gray-500">
+                            © 2025 HighClinic
+                        </p>
+                    </div>
+                </div>
             </div>
         </div>
     );
