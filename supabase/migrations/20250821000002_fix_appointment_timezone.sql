@@ -1,0 +1,3 @@
+-- Placeholder for migration version 20250821000002
+-- Remote history marks this as applied. Local content intentionally empty.
+-- Do NOT remove. Create a new subsequent migration for any actual schema changes.

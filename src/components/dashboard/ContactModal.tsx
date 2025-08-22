@@ -50,6 +50,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Database } from "@/types/database.types";
 import { formatPhoneNumber } from "@/lib/phone-utils";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
+import { formatLocalDateTime } from "@/lib/date-time-utils";
 
 interface ContactModalProps {
     contact: Contact;
@@ -967,7 +968,7 @@ export const ContactModal = ({
                                     setNewDeal({
                                         ...newDeal,
                                         appointment_datetime: date
-                                            ? date.toISOString()
+                                            ? formatLocalDateTime(date)
                                             : "",
                                     });
                                 }}
@@ -1144,7 +1145,7 @@ export const ContactModal = ({
                                         setEditingDeal({
                                             ...editingDeal,
                                             appointment_datetime: date
-                                                ? date.toISOString()
+                                                ? formatLocalDateTime(date)
                                                 : null,
                                         });
                                     }}

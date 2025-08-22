@@ -23,6 +23,7 @@ import { Plus, TrendingUp, Clock, DollarSign, FileText } from "lucide-react";
 import { Database } from "@/types/database.types";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { DealCard } from "./DealCard";
+import { formatLocalDateTime } from "@/lib/date-time-utils";
 
 type Service = Database["public"]["Tables"]["services"]["Row"];
 type Professional = Database["public"]["Tables"]["professionals"]["Row"];
@@ -374,7 +375,7 @@ export const DealsPanel = ({
                                             setNewDeal({
                                                 ...newDeal,
                                                 appointment_datetime: date
-                                                    ? date.toISOString()
+                                                    ? formatLocalDateTime(date)
                                                     : "",
                                             });
                                         }}
@@ -580,7 +581,7 @@ export const DealsPanel = ({
                                                 setEditingDeal({
                                                     ...editingDeal,
                                                     appointment_datetime: date
-                                                        ? date.toISOString()
+                                                        ? formatLocalDateTime(date)
                                                         : null,
                                                 });
                                             }}
