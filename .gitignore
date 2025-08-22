@@ -26,3 +26,7 @@ dist-ssr
 # Dependency manager lockfiles
 bun.lockb
 yarn.lock
+
+# Supabase
+supabase/.temp/
+supabase/.branches/
