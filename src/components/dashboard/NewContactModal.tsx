@@ -146,12 +146,18 @@ export const NewContactModal = ({
                 formData.whatsapp_number
             );
 
+            // Adicionar código do país (+55) se não estiver presente
+            let finalWhatsAppNumber = cleanedWhatsAppNumber;
+            if (!cleanedWhatsAppNumber.startsWith('55')) {
+                finalWhatsAppNumber = '55' + cleanedWhatsAppNumber;
+            }
+
             // Verificar se já existe um contato com este número para este usuário
             const { data: existingContact, error: checkError } = await supabase
                 .from("contacts")
                 .select("id, name")
                 .eq("user_id", user.id)
-                .eq("whatsapp_number", cleanedWhatsAppNumber)
+                .eq("whatsapp_number", finalWhatsAppNumber)
                 .maybeSingle();
 
             if (checkError) {
@@ -174,7 +180,7 @@ export const NewContactModal = ({
             const newContactData = {
                 user_id: user.id,
                 name: formData.name.trim(),
-                whatsapp_number: cleanedWhatsAppNumber,
+                whatsapp_number: finalWhatsAppNumber,
                 email: formData.email.trim() || null,
                 notes: formData.notes.trim() || null,
             };
