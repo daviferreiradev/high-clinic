@@ -14,6 +14,7 @@ import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
     Mail,
     Calendar,
@@ -28,6 +29,8 @@ import {
     Clock,
     TrendingUp,
     TrendingDown,
+    Phone,
+    AlertTriangle,
 } from "lucide-react";
 import { formatDistanceToNow, format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -49,6 +52,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { Database } from "@/types/database.types";
 import { formatPhoneNumber } from "@/lib/phone-utils";
+import { cleanPhoneNumber, isValidBrazilianPhone } from "@/lib/phone-utils";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { formatLocalDateTime } from "@/lib/date-time-utils";
 
@@ -93,6 +97,7 @@ export const ContactModal = ({
     const [isEditing, setIsEditing] = useState(false);
     const [editedContact, setEditedContact] = useState<Contact>(contact);
     const [saving, setSaving] = useState(false);
+    const [phoneError, setPhoneError] = useState("");
 
     // Estados para CRUD de negócios
     const [isNewDealOpen, setIsNewDealOpen] = useState(false);
@@ -134,17 +139,64 @@ export const ContactModal = ({
     const handleSaveContact = async () => {
         if (!user?.id) return;
 
+        // Validar número de telefone se foi alterado
+        if (editedContact.whatsapp_number !== contact.whatsapp_number) {
+            const cleanedNumber = cleanPhoneNumber(
+                editedContact.whatsapp_number
+            );
+            if (!isValidBrazilianPhone(cleanedNumber)) {
+                setPhoneError(
+                    "Número de WhatsApp inválido. Use o formato brasileiro com código do país, DDD e número."
+                );
+                return;
+            }
+
+            // Verificar se já existe outro contato com este número
+            const { data: existingContact } = await supabase
+                .from("contacts")
+                .select("id, name")
+                .eq("user_id", user.id)
+                .eq("whatsapp_number", cleanedNumber)
+                .neq("id", contact.id)
+                .maybeSingle();
+
+            if (existingContact) {
+                setPhoneError(
+                    `Este número já está sendo usado pelo contato: ${
+                        existingContact.name || "Sem nome"
+                    }`
+                );
+                return;
+            }
+        }
+
         try {
             setSaving(true);
+            setPhoneError("");
+
+            const updateData: {
+                name: string | null;
+                email: string | null;
+                notes: string | null;
+                updated_at: string;
+                whatsapp_number?: string;
+            } = {
+                name: editedContact.name,
+                email: editedContact.email,
+                notes: editedContact.notes,
+                updated_at: new Date().toISOString(),
+            };
+
+            // Incluir o número de WhatsApp limpo se foi alterado
+            if (editedContact.whatsapp_number !== contact.whatsapp_number) {
+                updateData.whatsapp_number = cleanPhoneNumber(
+                    editedContact.whatsapp_number
+                );
+            }
 
             const { data, error } = await supabase
                 .from("contacts")
-                .update({
-                    name: editedContact.name,
-                    email: editedContact.email,
-                    notes: editedContact.notes,
-                    updated_at: new Date().toISOString(),
-                })
+                .update(updateData)
                 .eq("id", contact.id)
                 .eq("user_id", user.id)
                 .select()
@@ -152,6 +204,11 @@ export const ContactModal = ({
 
             if (error) {
                 console.error("Error updating contact:", error);
+                toast({
+                    title: "Erro",
+                    description: "Não foi possível salvar as alterações.",
+                    variant: "destructive",
+                });
                 return;
             }
 
@@ -160,9 +217,19 @@ export const ContactModal = ({
                 onContactUpdate(data);
             }
 
+            toast({
+                title: "Contato atualizado",
+                description: "As alterações foram salvas com sucesso.",
+            });
+
             setIsEditing(false);
         } catch (error) {
             console.error("Error updating contact:", error);
+            toast({
+                title: "Erro",
+                description: "Ocorreu um erro inesperado.",
+                variant: "destructive",
+            });
         } finally {
             setSaving(false);
         }
@@ -171,6 +238,7 @@ export const ContactModal = ({
     const handleCancelEdit = () => {
         setEditedContact(contact);
         setIsEditing(false);
+        setPhoneError("");
     };
 
     const handleViewDeal = (dealId: string) => {
@@ -469,6 +537,7 @@ export const ContactModal = ({
     // Update editedContact when contact prop changes
     useEffect(() => {
         setEditedContact(contact);
+        setPhoneError("");
     }, [contact]);
 
     const totalDealsValue = deals.reduce(
@@ -566,6 +635,46 @@ export const ContactModal = ({
                                     </div>
 
                                     <div className="space-y-3">
+                                        <Label htmlFor="whatsapp">
+                                            WhatsApp
+                                        </Label>
+                                        <Input
+                                            id="whatsapp"
+                                            value={
+                                                editedContact.whatsapp_number ||
+                                                ""
+                                            }
+                                            onChange={(e) => {
+                                                setEditedContact({
+                                                    ...editedContact,
+                                                    whatsapp_number:
+                                                        e.target.value,
+                                                });
+                                                setPhoneError("");
+                                            }}
+                                            placeholder="Número do WhatsApp"
+                                            className="h-12"
+                                        />
+                                        {phoneError && (
+                                            <p className="text-sm text-red-600">
+                                                {phoneError}
+                                            </p>
+                                        )}
+                                        <Alert className="border-orange-200 bg-orange-50">
+                                            <AlertTriangle className="h-4 w-4 text-orange-600" />
+                                            <AlertDescription className="text-orange-800">
+                                                <strong>Atenção:</strong> A
+                                                alteração do número de WhatsApp
+                                                pode ocasionar falhas no envio
+                                                de mensagens. Mantenha sempre o
+                                                padrão: código do país (55) +
+                                                DDD + número. Exemplo:
+                                                5511999999999
+                                            </AlertDescription>
+                                        </Alert>
+                                    </div>
+
+                                    <div className="space-y-3">
                                         <Label htmlFor="email">Email</Label>
                                         <Input
                                             id="email"
@@ -603,6 +712,20 @@ export const ContactModal = ({
                                 </div>
                             ) : (
                                 <div className="space-y-6">
+                                    <div className="flex items-center space-x-3">
+                                        <Phone className="w-5 h-5 text-muted-foreground" />
+                                        <div>
+                                            <span className="text-sm font-medium block">
+                                                WhatsApp:
+                                            </span>
+                                            <span className="text-sm text-muted-foreground">
+                                                {formatPhoneNumber(
+                                                    contact.whatsapp_number
+                                                )}
+                                            </span>
+                                        </div>
+                                    </div>
+
                                     <div className="flex items-center space-x-3">
                                         <Mail className="w-5 h-5 text-muted-foreground" />
                                         <div>

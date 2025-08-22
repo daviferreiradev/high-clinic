@@ -17,12 +17,14 @@ import {
     Smartphone,
     Eye,
     Trash2,
+    Plus,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ContactTagsManager } from "./ContactTagsManager";
 import { ContactFiltersModal, ContactFilters } from "./ContactFiltersModal";
 import { ContactModal } from "./ContactModal";
+import { NewContactModal } from "./NewContactModal";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -56,6 +58,7 @@ export const ContactsManager = ({ onOpenChat }: ContactsManagerProps) => {
 
     // Estados dos modais
     const [showFilters, setShowFilters] = useState(false);
+    const [showNewContact, setShowNewContact] = useState(false);
     const [showContactDetails, setShowContactDetails] = useState(false);
     const [selectedContact, setSelectedContact] = useState<Contact | null>(
         null
@@ -262,6 +265,12 @@ export const ContactsManager = ({ onOpenChat }: ContactsManagerProps) => {
         setContactsPage(1);
     };
 
+    // Callback para quando um novo contato é criado
+    const handleContactCreated = (newContact: Contact) => {
+        // Atualizar lista de contatos
+        fetchContacts();
+    };
+
     useEffect(() => {
         if (user) {
             fetchContacts();
@@ -432,6 +441,14 @@ export const ContactsManager = ({ onOpenChat }: ContactsManagerProps) => {
                     </Button>
                 </div>
                 <div className="flex items-center space-x-2">
+                    <Button
+                        size="sm"
+                        onClick={() => setShowNewContact(true)}
+                        className="bg-primary hover:bg-primary/90"
+                    >
+                        <Plus className="w-4 h-4 mr-2" />
+                        Novo Contato
+                    </Button>
                     <Badge variant="secondary" className="px-3 py-1">
                         {filteredContacts.length} de {contacts.length} contatos
                     </Badge>
@@ -797,6 +814,13 @@ export const ContactsManager = ({ onOpenChat }: ContactsManagerProps) => {
                 filters={filters}
                 onApplyFilters={handleApplyFilters}
                 onClearFilters={handleClearFilters}
+            />
+
+            {/* Modal de Novo Contato */}
+            <NewContactModal
+                isOpen={showNewContact}
+                onClose={() => setShowNewContact(false)}
+                onContactCreated={handleContactCreated}
             />
 
             {/* Modal de Detalhes do Contato */}

@@ -87,6 +87,7 @@ export const DealsPanel = ({
     const [isNewDealOpen, setIsNewDealOpen] = useState(false);
     const [isEditDealOpen, setIsEditDealOpen] = useState(false);
     const [editingDeal, setEditingDeal] = useState<Deal | null>(null);
+    const [errors, setErrors] = useState<Record<string, string>>({});
     const [newDeal, setNewDeal] = useState({
         title: "",
         value: "",
@@ -97,8 +98,41 @@ export const DealsPanel = ({
         service_id: "",
     });
 
+    const validateNewDeal = (): boolean => {
+        const newErrors: Record<string, string> = {};
+
+        if (!newDeal.title.trim()) {
+            newErrors.title = "Título é obrigatório";
+        }
+
+        if (!newDeal.value.trim() || parseFloat(newDeal.value) <= 0) {
+            newErrors.value = "Valor deve ser maior que zero";
+        }
+
+        if (!newDeal.status) {
+            newErrors.status = "Status é obrigatório";
+        }
+
+        if (!newDeal.service_id) {
+            newErrors.service_id = "Serviço é obrigatório";
+        }
+
+        if (!newDeal.professional_id) {
+            newErrors.professional_id = "Profissional é obrigatório";
+        }
+
+        if (!newDeal.appointment_datetime) {
+            newErrors.appointment_datetime = "Data e horário são obrigatórios";
+        }
+
+        setErrors(newErrors);
+        return Object.keys(newErrors).length === 0;
+    };
+
     const handleCreateDeal = () => {
-        if (!newDeal.title.trim() || !newDeal.value) return;
+        if (!validateNewDeal()) {
+            return;
+        }
 
         const dealData = {
             title: newDeal.title.trim(),
@@ -122,7 +156,18 @@ export const DealsPanel = ({
             professional_id: "",
             service_id: "",
         });
+        setErrors({});
         setIsNewDealOpen(false);
+    };
+
+    const clearFieldError = (fieldName: string) => {
+        if (errors[fieldName]) {
+            setErrors((prev) => {
+                const newErrors = { ...prev };
+                delete newErrors[fieldName];
+                return newErrors;
+            });
+        }
     };
 
     const handleEditDeal = (deal: Deal) => {
@@ -157,9 +202,7 @@ export const DealsPanel = ({
     };
 
     const handleDeleteDeal = (dealId: string) => {
-        if (window.confirm("Tem certeza que deseja excluir este negócio?")) {
-            onDeleteDeal(dealId);
-        }
+        onDeleteDeal(dealId);
     };
 
     const formatCurrency = (value: number) => {
@@ -199,48 +242,74 @@ export const DealsPanel = ({
                             <div className="grid gap-4 py-4">
                                 <div className="grid gap-2">
                                     <Label htmlFor="title">
-                                        Título do Negócio
+                                        Título do Negócio *
                                     </Label>
                                     <Input
                                         id="title"
                                         value={newDeal.title}
-                                        onChange={(e) =>
+                                        onChange={(e) => {
                                             setNewDeal({
                                                 ...newDeal,
                                                 title: e.target.value,
-                                            })
-                                        }
+                                            });
+                                            clearFieldError("title");
+                                        }}
                                         placeholder="Ex: Botox facial"
+                                        className={
+                                            errors.title ? "border-red-500" : ""
+                                        }
                                     />
+                                    {errors.title && (
+                                        <p className="text-sm text-red-600">
+                                            {errors.title}
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="grid gap-2">
-                                    <Label htmlFor="value">Valor (R$)</Label>
+                                    <Label htmlFor="value">Valor (R$) *</Label>
                                     <Input
                                         id="value"
                                         type="number"
                                         step="0.01"
+                                        min="0.01"
                                         value={newDeal.value}
-                                        onChange={(e) =>
+                                        onChange={(e) => {
                                             setNewDeal({
                                                 ...newDeal,
                                                 value: e.target.value,
-                                            })
-                                        }
+                                            });
+                                            clearFieldError("value");
+                                        }}
                                         placeholder="0.00"
+                                        className={
+                                            errors.value ? "border-red-500" : ""
+                                        }
                                     />
+                                    {errors.value && (
+                                        <p className="text-sm text-red-600">
+                                            {errors.value}
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="grid gap-2">
-                                    <Label htmlFor="status">Status</Label>
+                                    <Label htmlFor="status">Status *</Label>
                                     <Select
                                         value={newDeal.status}
-                                        onValueChange={(value) =>
+                                        onValueChange={(value) => {
                                             setNewDeal({
                                                 ...newDeal,
                                                 status: value as DealStatus,
-                                            })
-                                        }
+                                            });
+                                            clearFieldError("status");
+                                        }}
                                     >
-                                        <SelectTrigger>
+                                        <SelectTrigger
+                                            className={
+                                                errors.status
+                                                    ? "border-red-500"
+                                                    : ""
+                                            }
+                                        >
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -255,20 +324,32 @@ export const DealsPanel = ({
                                             </SelectItem>
                                         </SelectContent>
                                     </Select>
+                                    {errors.status && (
+                                        <p className="text-sm text-red-600">
+                                            {errors.status}
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="grid gap-2">
-                                    <Label htmlFor="service">Serviço</Label>
+                                    <Label htmlFor="service">Serviço *</Label>
                                     <Select
                                         value={newDeal.service_id}
-                                        onValueChange={(value) =>
+                                        onValueChange={(value) => {
                                             setNewDeal({
                                                 ...newDeal,
                                                 service_id: value,
-                                            })
-                                        }
+                                            });
+                                            clearFieldError("service_id");
+                                        }}
                                         disabled={services.length === 0}
                                     >
-                                        <SelectTrigger>
+                                        <SelectTrigger
+                                            className={
+                                                errors.service_id
+                                                    ? "border-red-500"
+                                                    : ""
+                                            }
+                                        >
                                             <SelectValue
                                                 placeholder={
                                                     services.length === 0
@@ -303,22 +384,34 @@ export const DealsPanel = ({
                                             )}
                                         </SelectContent>
                                     </Select>
+                                    {errors.service_id && (
+                                        <p className="text-sm text-red-600">
+                                            {errors.service_id}
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="professional">
-                                        Profissional
+                                        Profissional *
                                     </Label>
                                     <Select
                                         value={newDeal.professional_id}
-                                        onValueChange={(value) =>
+                                        onValueChange={(value) => {
                                             setNewDeal({
                                                 ...newDeal,
                                                 professional_id: value,
-                                            })
-                                        }
+                                            });
+                                            clearFieldError("professional_id");
+                                        }}
                                         disabled={professionals.length === 0}
                                     >
-                                        <SelectTrigger>
+                                        <SelectTrigger
+                                            className={
+                                                errors.professional_id
+                                                    ? "border-red-500"
+                                                    : ""
+                                            }
+                                        >
                                             <SelectValue
                                                 placeholder={
                                                     professionals.length === 0
@@ -358,10 +451,15 @@ export const DealsPanel = ({
                                             )}
                                         </SelectContent>
                                     </Select>
+                                    {errors.professional_id && (
+                                        <p className="text-sm text-red-600">
+                                            {errors.professional_id}
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="appointment_datetime">
-                                        Data e Horário do Agendamento
+                                        Data e Horário do Agendamento *
                                     </Label>
                                     <DateTimePicker
                                         selected={
@@ -378,9 +476,22 @@ export const DealsPanel = ({
                                                     ? formatLocalDateTime(date)
                                                     : "",
                                             });
+                                            clearFieldError(
+                                                "appointment_datetime"
+                                            );
                                         }}
                                         placeholder="Selecione data e horário"
+                                        className={
+                                            errors.appointment_datetime
+                                                ? "border-red-500"
+                                                : ""
+                                        }
                                     />
+                                    {errors.appointment_datetime && (
+                                        <p className="text-sm text-red-600">
+                                            {errors.appointment_datetime}
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="notes">Observações</Label>
@@ -581,7 +692,9 @@ export const DealsPanel = ({
                                                 setEditingDeal({
                                                     ...editingDeal,
                                                     appointment_datetime: date
-                                                        ? formatLocalDateTime(date)
+                                                        ? formatLocalDateTime(
+                                                              date
+                                                          )
                                                         : null,
                                                 });
                                             }}

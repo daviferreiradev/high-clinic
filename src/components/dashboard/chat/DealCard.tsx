@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -7,6 +8,14 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
 import {
     TrendingUp,
     TrendingDown,
@@ -55,6 +64,8 @@ export const DealCard = ({
     onEdit,
     onDelete,
 }: DealCardProps) => {
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+
     const formatCurrency = (value: number) => {
         return new Intl.NumberFormat("pt-BR", {
             style: "currency",
@@ -119,9 +130,16 @@ export const DealCard = ({
     };
 
     const handleDelete = () => {
-        if (window.confirm("Tem certeza que deseja excluir este negócio?")) {
-            onDelete(deal.id);
-        }
+        setIsDeleteModalOpen(true);
+    };
+
+    const confirmDelete = () => {
+        onDelete(deal.id);
+        setIsDeleteModalOpen(false);
+    };
+
+    const cancelDelete = () => {
+        setIsDeleteModalOpen(false);
     };
 
     return (
@@ -228,6 +246,32 @@ export const DealCard = ({
                     </DropdownMenu>
                 </div>
             </div>
+
+            {/* Modal de Confirmação de Exclusão */}
+            <Dialog
+                open={isDeleteModalOpen}
+                onOpenChange={setIsDeleteModalOpen}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Confirmar Exclusão</DialogTitle>
+                        <DialogDescription>
+                            Tem certeza que deseja excluir o negócio "
+                            {deal.title}"?
+                            <br />
+                            <strong>Esta ação não pode ser desfeita.</strong>
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={cancelDelete}>
+                            Cancelar
+                        </Button>
+                        <Button variant="destructive" onClick={confirmDelete}>
+                            Excluir
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </Card>
     );
 };
