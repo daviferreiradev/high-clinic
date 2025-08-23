@@ -1,11 +1,14 @@
-import { Settings, Smartphone } from "lucide-react";
+import { Settings, Smartphone, Calendar } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WhatsAppConnection } from "@/components/whatsapp/WhatsAppConnection";
+import { GoogleCalendarConnection } from "@/components/google/GoogleCalendarConnection";
 import { useState } from "react";
 
 export const SettingsView = () => {
     const [isWhatsAppConnected, setIsWhatsAppConnected] = useState(false);
+    const [isGoogleCalendarConnected, setIsGoogleCalendarConnected] =
+        useState(false);
 
     return (
         <div className="space-y-6 min-w-0 p-8">
@@ -25,7 +28,14 @@ export const SettingsView = () => {
                         className="flex items-center space-x-2"
                     >
                         <Smartphone className="w-4 h-4" />
-                        <span>Configurar WhatsApp</span>
+                        <span>WhatsApp</span>
+                    </TabsTrigger>
+                    <TabsTrigger
+                        value="calendar"
+                        className="flex items-center space-x-2"
+                    >
+                        <Calendar className="w-4 h-4" />
+                        <span>Google Calendar</span>
                     </TabsTrigger>
                     <TabsTrigger
                         value="general"
@@ -51,6 +61,27 @@ export const SettingsView = () => {
                                     Sua instância está configurada e
                                     funcionando. Você pode agora usar o chat
                                     para conversar com seus clientes.
+                                </p>
+                            </div>
+                        )}
+                    </div>
+                </TabsContent>
+
+                <TabsContent value="calendar" className="space-y-4">
+                    <div className="space-y-4">
+                        <GoogleCalendarConnection
+                            onConnectionChange={setIsGoogleCalendarConnected}
+                        />
+
+                        {isGoogleCalendarConnected && (
+                            <div className="mt-6 bg-success/10 border border-success/20 rounded-lg p-4">
+                                <h4 className="font-medium text-success mb-2">
+                                    Google Calendar Conectado com Sucesso!
+                                </h4>
+                                <p className="text-sm text-success/80">
+                                    Agora você pode criar eventos
+                                    automaticamente quando agendar novos
+                                    negócios com data e horário.
                                 </p>
                             </div>
                         )}

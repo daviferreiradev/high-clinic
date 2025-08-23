@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
     Dialog,
     DialogContent,
@@ -19,11 +21,29 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, TrendingUp, Clock, DollarSign, FileText } from "lucide-react";
+import {
+    Plus,
+    TrendingUp,
+    TrendingDown,
+    Clock,
+    DollarSign,
+    Calendar,
+    FileText,
+    Edit2,
+    Trash2,
+    MoreVertical,
+    AlertCircle,
+    CalendarPlus,
+    Loader2,
+} from "lucide-react";
+import { format } from "date-fns";
 import { Database } from "@/types/database.types";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
+import { TimePicker } from "@/components/ui/time-picker";
 import { DealCard } from "./DealCard";
 import { formatLocalDateTime } from "@/lib/date-time-utils";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { useToast } from "@/hooks/use-toast";
 
 type Service = Database["public"]["Tables"]["services"]["Row"];
 type Professional = Database["public"]["Tables"]["professionals"]["Row"];
@@ -84,10 +104,16 @@ export const DealsPanel = ({
     onUpdateDeal,
     onDeleteDeal,
 }: DealsPanelProps) => {
+    const { user } = useAuth();
+    const { toast } = useToast();
+
     const [isNewDealOpen, setIsNewDealOpen] = useState(false);
     const [isEditDealOpen, setIsEditDealOpen] = useState(false);
     const [editingDeal, setEditingDeal] = useState<Deal | null>(null);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const [createCalendarEvent, setCreateCalendarEvent] = useState(false);
+    const [isCreatingEvent, setIsCreatingEvent] = useState(false);
+
     const [newDeal, setNewDeal] = useState({
         title: "",
         value: "",
@@ -95,8 +121,27 @@ export const DealsPanel = ({
         notes: "",
         appointment_datetime: "",
         professional_id: "",
+        event_start_time: null as Date | null,
+        event_end_time: null as Date | null,
+        pipeline_column_id: null,
         service_id: "",
     });
+
+    // Automatically set start time when appointment datetime changes
+    useEffect(() => {
+        if (newDeal.appointment_datetime && !newDeal.event_start_time) {
+            const appointmentDate = new Date(newDeal.appointment_datetime);
+            // Create a new Date with the same time for the TimePicker
+            const startTime = new Date();
+            startTime.setHours(appointmentDate.getHours(), appointmentDate.getMinutes(), 0, 0);
+            
+            setNewDeal(prevDeal => ({
+                ...prevDeal,
+                event_start_time: startTime
+            }));
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [newDeal.appointment_datetime]);
 
     const validateNewDeal = (): boolean => {
         const newErrors: Record<string, string> = {};
@@ -129,10 +174,16 @@ export const DealsPanel = ({
         return Object.keys(newErrors).length === 0;
     };
 
-    const handleCreateDeal = () => {
+    const handleCreateDeal = async () => {
         if (!validateNewDeal()) {
             return;
         }
+
+        setIsCreatingEvent(
+            createCalendarEvent &&
+                !!newDeal.appointment_datetime &&
+                !!newDeal.event_start_time
+        );
 
         const dealData = {
             title: newDeal.title.trim(),
@@ -144,20 +195,121 @@ export const DealsPanel = ({
             service_id: newDeal.service_id || null,
         };
 
-        onCreateDeal(dealData);
+        try {
+            // Create the deal first
+            onCreateDeal(dealData);
 
-        // Reset form
-        setNewDeal({
-            title: "",
-            value: "",
-            status: "open",
-            notes: "",
-            appointment_datetime: "",
-            professional_id: "",
-            service_id: "",
-        });
-        setErrors({});
-        setIsNewDealOpen(false);
+            // If calendar event is requested and we have the required fields
+            if (
+                createCalendarEvent &&
+                newDeal.appointment_datetime &&
+                newDeal.event_start_time &&
+                user
+            ) {
+                await createGoogleCalendarEvent();
+            }
+
+            // Reset form
+            setNewDeal({
+                title: "",
+                value: "",
+                status: "open",
+                notes: "",
+                appointment_datetime: "",
+                professional_id: "",
+                event_start_time: null,
+                event_end_time: null,
+                pipeline_column_id: null,
+                service_id: "",
+            });
+            setCreateCalendarEvent(false);
+            setIsNewDealOpen(false);
+        } catch (error) {
+            console.error("Error creating deal:", error);
+        } finally {
+            setIsCreatingEvent(false);
+        }
+    };
+
+    const createGoogleCalendarEvent = async () => {
+        if (!user || !newDeal.appointment_datetime || !newDeal.event_start_time)
+            return;
+
+        try {
+            // Extract date from appointment_datetime for event scheduling
+            const appointmentDate = new Date(newDeal.appointment_datetime);
+            const dateString = appointmentDate.toISOString().split('T')[0]; // YYYY-MM-DD
+
+            // Format time from Date object to HH:mm
+            const startTimeString = newDeal.event_start_time.toLocaleTimeString('en-US', { 
+                hour12: false, 
+                hour: '2-digit', 
+                minute: '2-digit' 
+            });
+            
+            const startDateTime = `${dateString}T${startTimeString}:00`;
+            const endDateTime = newDeal.event_end_time
+                ? `${dateString}T${newDeal.event_end_time.toLocaleTimeString('en-US', { 
+                    hour12: false, 
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                  })}:00`
+                : new Date(new Date(startDateTime).getTime() + 60 * 60 * 1000)
+                      .toISOString()
+                      .slice(0, 16);
+
+            const eventData = {
+                title: `${newDeal.title} - ${
+                    contact.name || contact.whatsapp_number
+                }`,
+                description: `Negócio: ${newDeal.title}\nCliente: ${
+                    contact.name || "Sem nome"
+                }\nTelefone: ${contact.whatsapp_number}\nValor: R$ ${
+                    newDeal.value
+                }\n\nObservações:\n${newDeal.notes || "Nenhuma observação"}`,
+                start: {
+                    dateTime: startDateTime,
+                    timeZone: "America/Sao_Paulo",
+                },
+                end: {
+                    dateTime: endDateTime.includes("T")
+                        ? endDateTime
+                        : `${dateString}T${endDateTime}:00`,
+                    timeZone: "America/Sao_Paulo",
+                },
+                tenant_id: user.id,
+            };
+
+            const webhookUrl = import.meta.env.VITE_N8N_WEBHOOK_CREATE_EVENT;
+            if (!webhookUrl) {
+                throw new Error("Webhook URL não configurada");
+            }
+
+            const response = await fetch(webhookUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(eventData),
+            });
+
+            if (!response.ok) {
+                throw new Error("Erro ao criar evento no calendário");
+            }
+
+            toast({
+                title: "Evento criado no Google Calendar!",
+                description: "O evento foi adicionado ao seu calendário.",
+            });
+        } catch (error) {
+            console.error("Error creating calendar event:", error);
+            toast({
+                title: "Erro ao criar evento",
+                description:
+                    "Não foi possível criar o evento no Google Calendar. Verifique se sua conta está conectada.",
+                variant: "destructive",
+            });
+        }
     };
 
     const clearFieldError = (fieldName: string) => {
@@ -265,13 +417,12 @@ export const DealsPanel = ({
                                         </p>
                                     )}
                                 </div>
+
                                 <div className="grid gap-2">
-                                    <Label htmlFor="value">Valor (R$) *</Label>
+                                    <Label htmlFor="value">Valor *</Label>
                                     <Input
                                         id="value"
                                         type="number"
-                                        step="0.01"
-                                        min="0.01"
                                         value={newDeal.value}
                                         onChange={(e) => {
                                             setNewDeal({
@@ -280,7 +431,9 @@ export const DealsPanel = ({
                                             });
                                             clearFieldError("value");
                                         }}
-                                        placeholder="0.00"
+                                        placeholder="0,00"
+                                        step="0.01"
+                                        min="0"
                                         className={
                                             errors.value ? "border-red-500" : ""
                                         }
@@ -291,45 +444,7 @@ export const DealsPanel = ({
                                         </p>
                                     )}
                                 </div>
-                                <div className="grid gap-2">
-                                    <Label htmlFor="status">Status *</Label>
-                                    <Select
-                                        value={newDeal.status}
-                                        onValueChange={(value) => {
-                                            setNewDeal({
-                                                ...newDeal,
-                                                status: value as DealStatus,
-                                            });
-                                            clearFieldError("status");
-                                        }}
-                                    >
-                                        <SelectTrigger
-                                            className={
-                                                errors.status
-                                                    ? "border-red-500"
-                                                    : ""
-                                            }
-                                        >
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="open">
-                                                Aberto
-                                            </SelectItem>
-                                            <SelectItem value="won">
-                                                Ganho
-                                            </SelectItem>
-                                            <SelectItem value="lost">
-                                                Perdido
-                                            </SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    {errors.status && (
-                                        <p className="text-sm text-red-600">
-                                            {errors.status}
-                                        </p>
-                                    )}
-                                </div>
+
                                 <div className="grid gap-2">
                                     <Label htmlFor="service">Serviço *</Label>
                                     <Select
@@ -341,7 +456,6 @@ export const DealsPanel = ({
                                             });
                                             clearFieldError("service_id");
                                         }}
-                                        disabled={services.length === 0}
                                     >
                                         <SelectTrigger
                                             className={
@@ -350,20 +464,14 @@ export const DealsPanel = ({
                                                     : ""
                                             }
                                         >
-                                            <SelectValue
-                                                placeholder={
-                                                    services.length === 0
-                                                        ? "Nenhum serviço cadastrado. Cadastre no menu 'Serviços'."
-                                                        : "Selecione um serviço"
-                                                }
-                                            />
+                                            <SelectValue placeholder="Selecione um serviço" />
                                         </SelectTrigger>
                                         <SelectContent>
                                             {services.length > 0 ? (
-                                                [...services]
+                                                services
                                                     .sort((a, b) =>
-                                                        a.name.localeCompare(
-                                                            b.name
+                                                        (a.name || "").localeCompare(
+                                                            b.name || ""
                                                         )
                                                     )
                                                     .map((service) => (
@@ -390,6 +498,7 @@ export const DealsPanel = ({
                                         </p>
                                     )}
                                 </div>
+
                                 <div className="grid gap-2">
                                     <Label htmlFor="professional">
                                         Profissional *
@@ -403,7 +512,6 @@ export const DealsPanel = ({
                                             });
                                             clearFieldError("professional_id");
                                         }}
-                                        disabled={professionals.length === 0}
                                     >
                                         <SelectTrigger
                                             className={
@@ -412,27 +520,19 @@ export const DealsPanel = ({
                                                     : ""
                                             }
                                         >
-                                            <SelectValue
-                                                placeholder={
-                                                    professionals.length === 0
-                                                        ? "Nenhum profissional cadastrado"
-                                                        : "Selecione um profissional"
-                                                }
-                                            />
+                                            <SelectValue placeholder="Selecione um profissional" />
                                         </SelectTrigger>
                                         <SelectContent>
                                             {professionals.length > 0 ? (
-                                                [...professionals]
+                                                professionals
                                                     .sort((a, b) =>
-                                                        a.name.localeCompare(
-                                                            b.name
+                                                        (a.name || "").localeCompare(
+                                                            b.name || ""
                                                         )
                                                     )
                                                     .map((professional) => (
                                                         <SelectItem
-                                                            key={
-                                                                professional.id
-                                                            }
+                                                            key={professional.id}
                                                             value={
                                                                 professional.id
                                                             }
@@ -457,28 +557,19 @@ export const DealsPanel = ({
                                         </p>
                                     )}
                                 </div>
+
                                 <div className="grid gap-2">
                                     <Label htmlFor="appointment_datetime">
-                                        Data e Horário do Agendamento *
+                                        Data e Horário *
                                     </Label>
                                     <DateTimePicker
-                                        selected={
-                                            newDeal.appointment_datetime
-                                                ? new Date(
-                                                      newDeal.appointment_datetime
-                                                  )
-                                                : null
-                                        }
+                                        selected={newDeal.appointment_datetime ? new Date(newDeal.appointment_datetime) : null}
                                         onChange={(date) => {
                                             setNewDeal({
                                                 ...newDeal,
-                                                appointment_datetime: date
-                                                    ? formatLocalDateTime(date)
-                                                    : "",
+                                                appointment_datetime: date?.toISOString() || "",
                                             });
-                                            clearFieldError(
-                                                "appointment_datetime"
-                                            );
+                                            clearFieldError("appointment_datetime");
                                         }}
                                         placeholder="Selecione data e horário"
                                         className={
@@ -493,6 +584,7 @@ export const DealsPanel = ({
                                         </p>
                                     )}
                                 </div>
+
                                 <div className="grid gap-2">
                                     <Label htmlFor="notes">Observações</Label>
                                     <Textarea
@@ -504,20 +596,147 @@ export const DealsPanel = ({
                                                 notes: e.target.value,
                                             })
                                         }
-                                        placeholder="Informações adicionais..."
+                                        placeholder="Observações adicionais sobre o negócio..."
                                         rows={3}
                                     />
+                                </div>
+
+                                {/* Calendar Event Section */}
+                                <Separator />
+
+                                <div className="space-y-4">
+                                    <div className="flex items-center space-x-2">
+                                        <Checkbox
+                                            id="create-event"
+                                            checked={createCalendarEvent}
+                                            onCheckedChange={(checked) =>
+                                                setCreateCalendarEvent(
+                                                    !!checked
+                                                )
+                                            }
+                                        />
+                                        <div className="grid gap-1 leading-none">
+                                            <Label
+                                                htmlFor="create-event"
+                                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                                            >
+                                                <span className="flex items-center gap-2">
+                                                    <CalendarPlus className="w-4 h-4" />
+                                                    Criar evento no Google
+                                                    Calendar
+                                                </span>
+                                            </Label>
+                                            <p className="text-xs text-muted-foreground">
+                                                Adiciona automaticamente o
+                                                agendamento ao seu calendário
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    {createCalendarEvent && (
+                                        <div className="space-y-4 p-4 bg-muted/30 rounded-lg">
+                                            <Alert>
+                                                <AlertCircle className="h-4 w-4" />
+                                                <AlertDescription>
+                                                    Para criar eventos no
+                                                    calendário, certifique-se de
+                                                    que sua conta Google esteja
+                                                    conectada em{" "}
+                                                    <strong>
+                                                        Configurações &gt;
+                                                        Google Calendar
+                                                    </strong>
+                                                    .
+                                                </AlertDescription>
+                                            </Alert>
+
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="event_start_time">
+                                                    Horário de início
+                                                </Label>
+                                                <TimePicker
+                                                    id="event_start_time"
+                                                    selected={newDeal.event_start_time}
+                                                    onChange={(time) =>
+                                                        setNewDeal({
+                                                            ...newDeal,
+                                                            event_start_time: time,
+                                                        })
+                                                    }
+                                                    placeholder="Selecione horário de início"
+                                                />
+                                            </div>
+
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="event_end_time">
+                                                    Horário de término
+                                                    <span className="text-xs text-muted-foreground ml-1">
+                                                        (opcional - padrão: 1
+                                                        hora)
+                                                    </span>
+                                                </Label>
+                                                <TimePicker
+                                                    id="event_end_time"
+                                                    selected={newDeal.event_end_time}
+                                                    onChange={(time) =>
+                                                        setNewDeal({
+                                                            ...newDeal,
+                                                            event_end_time: time,
+                                                        })
+                                                    }
+                                                    placeholder="Selecione horário de término"
+                                                />
+                                            </div>
+
+                                            {(!newDeal.appointment_datetime ||
+                                                !newDeal.event_start_time) && (
+                                                <Alert>
+                                                    <AlertCircle className="h-4 w-4" />
+                                                    <AlertDescription>
+                                                        Para criar o evento,
+                                                        preencha a{" "}
+                                                        <strong>
+                                                            Data e Horário
+                                                        </strong>{" "}
+                                                        e o{" "}
+                                                        <strong>
+                                                            Horário de início
+                                                        </strong>
+                                                        .
+                                                    </AlertDescription>
+                                                </Alert>
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                             <div className="flex justify-end space-x-2">
                                 <Button
                                     variant="outline"
                                     onClick={() => setIsNewDealOpen(false)}
+                                    disabled={isCreatingEvent}
                                 >
                                     Cancelar
                                 </Button>
-                                <Button onClick={handleCreateDeal}>
-                                    Criar Negócio
+                                <Button
+                                    onClick={handleCreateDeal}
+                                    disabled={isCreatingEvent}
+                                >
+                                    {isCreatingEvent ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                            Criando...
+                                        </>
+                                    ) : (
+                                        <>
+                                            {createCalendarEvent &&
+                                                newDeal.appointment_datetime &&
+                                                newDeal.event_start_time && (
+                                                    <CalendarPlus className="w-4 h-4 mr-2" />
+                                                )}
+                                            Criar Negócio
+                                        </>
+                                    )}
                                 </Button>
                             </div>
                         </DialogContent>
@@ -547,28 +766,26 @@ export const DealsPanel = ({
                                                     title: e.target.value,
                                                 })
                                             }
-                                            placeholder="Ex: Botox facial"
                                         />
                                     </div>
                                     <div className="grid gap-2">
                                         <Label htmlFor="edit-value">
-                                            Valor (R$)
+                                            Valor
                                         </Label>
                                         <Input
                                             id="edit-value"
                                             type="number"
-                                            step="0.01"
                                             value={editingDeal.value}
                                             onChange={(e) =>
                                                 setEditingDeal({
                                                     ...editingDeal,
-                                                    value:
-                                                        parseFloat(
-                                                            e.target.value
-                                                        ) || 0,
+                                                    value: parseFloat(
+                                                        e.target.value
+                                                    ),
                                                 })
                                             }
-                                            placeholder="0.00"
+                                            step="0.01"
+                                            min="0"
                                         />
                                     </div>
                                     <div className="grid gap-2">
@@ -609,7 +826,8 @@ export const DealsPanel = ({
                                             onValueChange={(value) =>
                                                 setEditingDeal({
                                                     ...editingDeal,
-                                                    service_id: value || null,
+                                                    service_id:
+                                                        value || null,
                                                 })
                                             }
                                         >
@@ -617,20 +835,31 @@ export const DealsPanel = ({
                                                 <SelectValue placeholder="Selecione um serviço" />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                {[...services]
-                                                    .sort((a, b) =>
-                                                        a.name.localeCompare(
-                                                            b.name
+                                                {services.length > 0 ? (
+                                                    services
+                                                        .sort((a, b) =>
+                                                            (
+                                                                a.name || ""
+                                                            ).localeCompare(
+                                                                b.name || ""
+                                                            )
                                                         )
-                                                    )
-                                                    .map((service) => (
-                                                        <SelectItem
-                                                            key={service.id}
-                                                            value={service.id}
-                                                        >
-                                                            {service.name}
-                                                        </SelectItem>
-                                                    ))}
+                                                        .map((service) => (
+                                                            <SelectItem
+                                                                key={service.id}
+                                                                value={service.id}
+                                                            >
+                                                                {service.name}
+                                                            </SelectItem>
+                                                        ))
+                                                ) : (
+                                                    <SelectItem
+                                                        value="no-service"
+                                                        disabled
+                                                    >
+                                                        Nenhum serviço disponível
+                                                    </SelectItem>
+                                                )}
                                             </SelectContent>
                                         </Select>
                                     </div>
@@ -655,50 +884,53 @@ export const DealsPanel = ({
                                                 <SelectValue placeholder="Selecione um profissional" />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                {[...professionals]
-                                                    .sort((a, b) =>
-                                                        a.name.localeCompare(
-                                                            b.name
+                                                {professionals.length > 0 ? (
+                                                    professionals
+                                                        .sort((a, b) =>
+                                                            (
+                                                                a.name || ""
+                                                            ).localeCompare(
+                                                                b.name || ""
+                                                            )
                                                         )
-                                                    )
-                                                    .map((professional) => (
-                                                        <SelectItem
-                                                            key={
-                                                                professional.id
-                                                            }
-                                                            value={
-                                                                professional.id
-                                                            }
-                                                        >
-                                                            {professional.name}
-                                                        </SelectItem>
-                                                    ))}
+                                                        .map((professional) => (
+                                                            <SelectItem
+                                                                key={
+                                                                    professional.id
+                                                                }
+                                                                value={
+                                                                    professional.id
+                                                                }
+                                                            >
+                                                                {
+                                                                    professional.name
+                                                                }
+                                                            </SelectItem>
+                                                        ))
+                                                ) : (
+                                                    <SelectItem
+                                                        value="no-professional"
+                                                        disabled
+                                                    >
+                                                        Nenhum profissional
+                                                        disponível
+                                                    </SelectItem>
+                                                )}
                                             </SelectContent>
                                         </Select>
                                     </div>
                                     <div className="grid gap-2">
-                                        <Label htmlFor="edit-appointment_datetime">
-                                            Data e Horário do Agendamento
+                                        <Label htmlFor="edit-appointment">
+                                            Data e Horário
                                         </Label>
                                         <DateTimePicker
-                                            selected={
-                                                editingDeal.appointment_datetime
-                                                    ? new Date(
-                                                          editingDeal.appointment_datetime
-                                                      )
-                                                    : null
-                                            }
-                                            onChange={(date) => {
+                                            selected={editingDeal.appointment_datetime ? new Date(editingDeal.appointment_datetime) : null}
+                                            onChange={(date) =>
                                                 setEditingDeal({
                                                     ...editingDeal,
-                                                    appointment_datetime: date
-                                                        ? formatLocalDateTime(
-                                                              date
-                                                          )
-                                                        : null,
-                                                });
-                                            }}
-                                            placeholder="Selecione data e horário"
+                                                    appointment_datetime: date?.toISOString() || null,
+                                                })
+                                            }
                                         />
                                     </div>
                                     <div className="grid gap-2">
@@ -714,7 +946,6 @@ export const DealsPanel = ({
                                                     notes: e.target.value,
                                                 })
                                             }
-                                            placeholder="Informações adicionais..."
                                             rows={3}
                                         />
                                     </div>
@@ -740,9 +971,7 @@ export const DealsPanel = ({
                     <div className="bg-muted/50 rounded-lg p-2">
                         <div className="flex items-center space-x-1">
                             <DollarSign className="w-3 h-3 text-green-500" />
-                            <span className="text-xs text-muted-foreground">
-                                Total
-                            </span>
+                            <span className="text-muted-foreground">Total</span>
                         </div>
                         <p className="font-semibold text-sm">
                             {formatCurrency(totalValue)}
@@ -751,9 +980,7 @@ export const DealsPanel = ({
                     <div className="bg-muted/50 rounded-lg p-2">
                         <div className="flex items-center space-x-1">
                             <TrendingUp className="w-3 h-3 text-green-500" />
-                            <span className="text-xs text-muted-foreground">
-                                Ganhos
-                            </span>
+                            <span className="text-muted-foreground">Ganho</span>
                         </div>
                         <p className="font-semibold text-sm">
                             {formatCurrency(wonValue)}
@@ -768,8 +995,8 @@ export const DealsPanel = ({
                     {deals.length === 0 ? (
                         <div className="text-center text-muted-foreground py-8">
                             <FileText className="w-12 h-12 mx-auto mb-2 opacity-50" />
-                            <p>Nenhum negócio ainda</p>
-                            <p className="text-sm">
+                            <p className="text-sm mb-1">Nenhum negócio criado</p>
+                            <p className="text-xs">
                                 Crie o primeiro negócio para este contato
                             </p>
                         </div>
@@ -777,76 +1004,62 @@ export const DealsPanel = ({
                         <>
                             {/* Negócios Abertos */}
                             {openDeals.length > 0 && (
-                                <div>
-                                    <h4 className="text-sm font-medium mb-2 text-muted-foreground">
-                                        Abertos ({openDeals.length})
+                                <div className="space-y-2">
+                                    <h4 className="text-sm font-medium flex items-center">
+                                        <Clock className="w-4 h-4 mr-2 text-blue-500" />
+                                        Em Andamento ({openDeals.length})
                                     </h4>
-                                    <div className="space-y-2">
-                                        {openDeals.map((deal) => (
-                                            <DealCard
-                                                key={deal.id}
-                                                deal={deal}
-                                                services={services}
-                                                professionals={professionals}
-                                                onEdit={handleEditDeal}
-                                                onDelete={handleDeleteDeal}
-                                            />
-                                        ))}
-                                    </div>
+                                    {openDeals.map((deal) => (
+                                        <DealCard
+                                            key={deal.id}
+                                            deal={deal}
+                                            services={services}
+                                            professionals={professionals}
+                                            onEdit={handleEditDeal}
+                                            onDelete={handleDeleteDeal}
+                                        />
+                                    ))}
                                 </div>
                             )}
 
                             {/* Negócios Ganhos */}
                             {wonDeals.length > 0 && (
-                                <>
-                                    {openDeals.length > 0 && <Separator />}
-                                    <div>
-                                        <h4 className="text-sm font-medium mb-2 text-muted-foreground">
-                                            Ganhos ({wonDeals.length})
-                                        </h4>
-                                        <div className="space-y-2">
-                                            {wonDeals.map((deal) => (
-                                                <DealCard
-                                                    key={deal.id}
-                                                    deal={deal}
-                                                    services={services}
-                                                    professionals={
-                                                        professionals
-                                                    }
-                                                    onEdit={handleEditDeal}
-                                                    onDelete={handleDeleteDeal}
-                                                />
-                                            ))}
-                                        </div>
-                                    </div>
-                                </>
+                                <div className="space-y-2">
+                                    <h4 className="text-sm font-medium flex items-center">
+                                        <TrendingUp className="w-4 h-4 mr-2 text-green-500" />
+                                        Fechados ({wonDeals.length})
+                                    </h4>
+                                    {wonDeals.map((deal) => (
+                                        <DealCard
+                                            key={deal.id}
+                                            deal={deal}
+                                            services={services}
+                                            professionals={professionals}
+                                            onEdit={handleEditDeal}
+                                            onDelete={handleDeleteDeal}
+                                        />
+                                    ))}
+                                </div>
                             )}
 
                             {/* Negócios Perdidos */}
                             {lostDeals.length > 0 && (
-                                <>
-                                    {(openDeals.length > 0 ||
-                                        wonDeals.length > 0) && <Separator />}
-                                    <div>
-                                        <h4 className="text-sm font-medium mb-2 text-muted-foreground">
-                                            Perdidos ({lostDeals.length})
-                                        </h4>
-                                        <div className="space-y-2">
-                                            {lostDeals.map((deal) => (
-                                                <DealCard
-                                                    key={deal.id}
-                                                    deal={deal}
-                                                    services={services}
-                                                    professionals={
-                                                        professionals
-                                                    }
-                                                    onEdit={handleEditDeal}
-                                                    onDelete={handleDeleteDeal}
-                                                />
-                                            ))}
-                                        </div>
-                                    </div>
-                                </>
+                                <div className="space-y-2">
+                                    <h4 className="text-sm font-medium flex items-center">
+                                        <TrendingDown className="w-4 h-4 mr-2 text-red-500" />
+                                        Perdidos ({lostDeals.length})
+                                    </h4>
+                                    {lostDeals.map((deal) => (
+                                        <DealCard
+                                            key={deal.id}
+                                            deal={deal}
+                                            services={services}
+                                            professionals={professionals}
+                                            onEdit={handleEditDeal}
+                                            onDelete={handleDeleteDeal}
+                                        />
+                                    ))}
+                                </div>
                             )}
                         </>
                     )}

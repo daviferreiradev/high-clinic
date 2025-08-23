@@ -3,6 +3,8 @@ supabase start
 supabase stop
 
 ## SUPABASE LINK 
+npx supabase unlink
+
 ### STG
 supabase link --project-ref uiiqqlcxrasinmkoimyi
 
