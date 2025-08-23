@@ -170,6 +170,27 @@ export const DealsPanel = ({
             newErrors.appointment_datetime = "Data e horário são obrigatórios";
         }
 
+        // Validações específicas para evento no Google Calendar
+        if (createCalendarEvent) {
+            if (!newDeal.event_start_time) {
+                newErrors.event_start_time = "Horário de início é obrigatório para criar evento";
+            }
+            
+            if (!newDeal.event_end_time) {
+                newErrors.event_end_time = "Horário de término é obrigatório para criar evento";
+            }
+
+            // Validar se o horário de término é posterior ao de início
+            if (newDeal.event_start_time && newDeal.event_end_time) {
+                const startTime = newDeal.event_start_time.getTime();
+                const endTime = newDeal.event_end_time.getTime();
+                
+                if (endTime <= startTime) {
+                    newErrors.event_end_time = "Horário de término deve ser posterior ao de início";
+                }
+            }
+        }
+
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
     };
@@ -182,7 +203,8 @@ export const DealsPanel = ({
         setIsCreatingEvent(
             createCalendarEvent &&
                 !!newDeal.appointment_datetime &&
-                !!newDeal.event_start_time
+                !!newDeal.event_start_time &&
+                !!newDeal.event_end_time
         );
 
         const dealData = {
@@ -204,6 +226,7 @@ export const DealsPanel = ({
                 createCalendarEvent &&
                 newDeal.appointment_datetime &&
                 newDeal.event_start_time &&
+                newDeal.event_end_time &&
                 user
             ) {
                 await createGoogleCalendarEvent();
@@ -232,7 +255,7 @@ export const DealsPanel = ({
     };
 
     const createGoogleCalendarEvent = async () => {
-        if (!user || !newDeal.appointment_datetime || !newDeal.event_start_time)
+        if (!user || !newDeal.appointment_datetime || !newDeal.event_start_time || !newDeal.event_end_time)
             return;
 
         try {
@@ -247,16 +270,14 @@ export const DealsPanel = ({
                 minute: '2-digit' 
             });
             
+            const endTimeString = newDeal.event_end_time.toLocaleTimeString('en-US', { 
+                hour12: false, 
+                hour: '2-digit', 
+                minute: '2-digit' 
+            });
+            
             const startDateTime = `${dateString}T${startTimeString}:00`;
-            const endDateTime = newDeal.event_end_time
-                ? `${dateString}T${newDeal.event_end_time.toLocaleTimeString('en-US', { 
-                    hour12: false, 
-                    hour: '2-digit', 
-                    minute: '2-digit' 
-                  })}:00`
-                : new Date(new Date(startDateTime).getTime() + 60 * 60 * 1000)
-                      .toISOString()
-                      .slice(0, 16);
+            const endDateTime = `${dateString}T${endTimeString}:00`;
 
             const eventData = {
                 title: `${newDeal.title} - ${
@@ -272,9 +293,7 @@ export const DealsPanel = ({
                     timeZone: "America/Sao_Paulo",
                 },
                 end: {
-                    dateTime: endDateTime.includes("T")
-                        ? endDateTime
-                        : `${dateString}T${endDateTime}:00`,
+                    dateTime: endDateTime,
                     timeZone: "America/Sao_Paulo",
                 },
                 tenant_id: user.id,
@@ -652,55 +671,79 @@ export const DealsPanel = ({
 
                                             <div className="grid gap-2">
                                                 <Label htmlFor="event_start_time">
-                                                    Horário de início
+                                                    Horário de início {createCalendarEvent && <span className="text-red-500">*</span>}
                                                 </Label>
                                                 <TimePicker
                                                     id="event_start_time"
                                                     selected={newDeal.event_start_time}
-                                                    onChange={(time) =>
+                                                    onChange={(time) => {
                                                         setNewDeal({
                                                             ...newDeal,
                                                             event_start_time: time,
-                                                        })
-                                                    }
+                                                        });
+                                                        clearFieldError("event_start_time");
+                                                    }}
                                                     placeholder="Selecione horário de início"
+                                                    className={
+                                                        errors.event_start_time ? "border-red-500" : ""
+                                                    }
                                                 />
+                                                {errors.event_start_time && (
+                                                    <p className="text-sm text-red-600">
+                                                        {errors.event_start_time}
+                                                    </p>
+                                                )}
                                             </div>
 
                                             <div className="grid gap-2">
                                                 <Label htmlFor="event_end_time">
-                                                    Horário de término
-                                                    <span className="text-xs text-muted-foreground ml-1">
-                                                        (opcional - padrão: 1
-                                                        hora)
-                                                    </span>
+                                                    Horário de término {createCalendarEvent && <span className="text-red-500">*</span>}
+                                                    {!createCalendarEvent && (
+                                                        <span className="text-xs text-muted-foreground ml-1">
+                                                            (opcional - padrão: 1 hora)
+                                                        </span>
+                                                    )}
                                                 </Label>
                                                 <TimePicker
                                                     id="event_end_time"
                                                     selected={newDeal.event_end_time}
-                                                    onChange={(time) =>
+                                                    onChange={(time) => {
                                                         setNewDeal({
                                                             ...newDeal,
                                                             event_end_time: time,
-                                                        })
-                                                    }
+                                                        });
+                                                        clearFieldError("event_end_time");
+                                                    }}
                                                     placeholder="Selecione horário de término"
+                                                    className={
+                                                        errors.event_end_time ? "border-red-500" : ""
+                                                    }
                                                 />
+                                                {errors.event_end_time && (
+                                                    <p className="text-sm text-red-600">
+                                                        {errors.event_end_time}
+                                                    </p>
+                                                )}
                                             </div>
 
-                                            {(!newDeal.appointment_datetime ||
-                                                !newDeal.event_start_time) && (
+                                            {createCalendarEvent && (!newDeal.appointment_datetime ||
+                                                !newDeal.event_start_time || 
+                                                !newDeal.event_end_time) && (
                                                 <Alert>
                                                     <AlertCircle className="h-4 w-4" />
                                                     <AlertDescription>
-                                                        Para criar o evento,
+                                                        Para criar o evento no Google Calendar,
                                                         preencha a{" "}
                                                         <strong>
                                                             Data e Horário
+                                                        </strong>
+                                                        , o{" "}
+                                                        <strong>
+                                                            Horário de início
                                                         </strong>{" "}
                                                         e o{" "}
                                                         <strong>
-                                                            Horário de início
+                                                            Horário de término
                                                         </strong>
                                                         .
                                                     </AlertDescription>
@@ -731,7 +774,8 @@ export const DealsPanel = ({
                                         <>
                                             {createCalendarEvent &&
                                                 newDeal.appointment_datetime &&
-                                                newDeal.event_start_time && (
+                                                newDeal.event_start_time &&
+                                                newDeal.event_end_time && (
                                                     <CalendarPlus className="w-4 h-4 mr-2" />
                                                 )}
                                             Criar Negócio
