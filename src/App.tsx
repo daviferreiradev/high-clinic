@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from "@/components/auth/AuthProvider";
 import { AuthForm } from "@/components/auth/AuthForm";
 import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
+import { DebugEnvironment } from "@/components/debug/DebugEnvironment";
 import { Loader2 } from "lucide-react";
 import NotFound from "./pages/NotFound";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
@@ -31,6 +32,7 @@ const AppContent = () => {
 
     return (
         <Routes>
+            <Route path="/debug-env" element={<DebugEnvironment />} />
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/reset-password" element={<ResetPasswordForm />} />
