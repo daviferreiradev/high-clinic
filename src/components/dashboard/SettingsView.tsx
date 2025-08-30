@@ -2,13 +2,15 @@ import { Settings, Smartphone, Calendar } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WhatsAppConnection } from "@/components/whatsapp/WhatsAppConnection";
-import { GoogleCalendarConnection } from "@/components/google/GoogleCalendarConnection";
+// Google Calendar import - COMMENTED OUT
+// import { GoogleCalendarConnection } from "@/components/google/GoogleCalendarConnection";
 import { useState } from "react";
 
 export const SettingsView = () => {
     const [isWhatsAppConnected, setIsWhatsAppConnected] = useState(false);
-    const [isGoogleCalendarConnected, setIsGoogleCalendarConnected] =
-        useState(false);
+    // Google Calendar state - COMMENTED OUT
+    // const [isGoogleCalendarConnected, setIsGoogleCalendarConnected] =
+    //     useState(false);
 
     return (
         <div className="space-y-6 min-w-0 p-8">
@@ -30,13 +32,14 @@ export const SettingsView = () => {
                         <Smartphone className="w-4 h-4" />
                         <span>WhatsApp</span>
                     </TabsTrigger>
-                    <TabsTrigger
+                    {/* Google Calendar Tab - COMMENTED OUT */}
+                    {/* <TabsTrigger
                         value="calendar"
                         className="flex items-center space-x-2"
                     >
                         <Calendar className="w-4 h-4" />
                         <span>Google Calendar</span>
-                    </TabsTrigger>
+                    </TabsTrigger> */}
                     <TabsTrigger
                         value="general"
                         className="flex items-center space-x-2"
@@ -67,7 +70,8 @@ export const SettingsView = () => {
                     </div>
                 </TabsContent>
 
-                <TabsContent value="calendar" className="space-y-4">
+                {/* Google Calendar Tab Content - COMMENTED OUT */}
+                {/* <TabsContent value="calendar" className="space-y-4">
                     <div className="space-y-4">
                         <GoogleCalendarConnection
                             onConnectionChange={setIsGoogleCalendarConnected}
@@ -86,7 +90,7 @@ export const SettingsView = () => {
                             </div>
                         )}
                     </div>
-                </TabsContent>
+                </TabsContent> */}
 
                 <TabsContent value="general" className="space-y-4">
                     <Card>

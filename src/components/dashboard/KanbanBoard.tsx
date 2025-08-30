@@ -20,7 +20,7 @@ import {
     useSensors,
     closestCenter,
 } from "@dnd-kit/core";
-import { Contact, PipelineColumn } from "@/types/dashboard";
+import { Contact, PipelineColumn, KanbanDeal } from "@/types/dashboard";
 import {
     SortableContext,
     horizontalListSortingStrategy,
@@ -135,13 +135,15 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                     const actualColumnIndex =
                         targetColumnIndex !== -1 ? targetColumnIndex : 0;
 
-                    const contactCard = {
+                    const contactCard: KanbanDeal = {
                         id: `contact-${contact.id}`,
                         title: contact.name || "Contato sem nome",
                         value: contactDealsTotal[contact.id] || 0,
                         status: "open" as const,
                         contact: {
                             ...contact,
+                            updated_at: null,
+                            user_id: user?.id || "",
                             totalDealsValue: contactDealsTotal[contact.id] || 0,
                         },
                         created_at: contact.created_at,
@@ -265,7 +267,7 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                             ...column,
                             deals: column.deals.map((deal) =>
                                 deal.isContact &&
-                                deal.contact.id === updatedContact.id
+                                deal.contact?.id === updatedContact.id
                                     ? {
                                           ...deal,
                                           contact: {
@@ -559,8 +561,8 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                     Seu pipeline está vazio
                 </h3>
                 <p className="text-muted-foreground mb-6">
-                    Conecte seu WhatsApp na tela de configurações para começar a receber leads
-                    automaticamente.
+                    Conecte seu WhatsApp na tela de configurações para começar a
+                    receber leads automaticamente.
                 </p>
             </div>
         );
@@ -662,9 +664,6 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                                                     getContactInitials={
                                                         getContactInitials
                                                     }
-                                                    formatWhatsAppNumber={
-                                                        formatWhatsAppNumber
-                                                    }
                                                 />
                                             );
                                         }
@@ -696,7 +695,7 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                                     ...column,
                                     deals: column.deals.map((deal) =>
                                         deal.isContact &&
-                                        deal.contact.id === updatedContact.id
+                                        deal.contact?.id === updatedContact.id
                                             ? {
                                                   ...deal,
                                                   contact: updatedContact,

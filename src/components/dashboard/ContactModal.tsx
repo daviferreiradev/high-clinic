@@ -36,6 +36,8 @@ import { formatDistanceToNow, format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Contact } from "@/types/dashboard";
 import { ContactTagsManager } from "./ContactTagsManager";
+import { CreateDealModal } from "./CreateDealModal";
+import { EditDealModal } from "./EditDealModal";
 import {
     Select,
     SelectContent,
@@ -69,13 +71,16 @@ interface ContactModalProps {
 interface DealWithColumn {
     id: string;
     title: string;
-    value: number;
+    value: number | null;
     status: string;
     created_at: string;
+    updated_at: string;
     appointment_datetime: string | null;
     notes: string | null;
     professional_id: string | null;
     service_id: string | null;
+    contact_id: string;
+    user_id: string;
 }
 
 type Service = Database["public"]["Tables"]["services"]["Row"];
@@ -103,15 +108,6 @@ export const ContactModal = ({
     const [isNewDealOpen, setIsNewDealOpen] = useState(false);
     const [isEditDealOpen, setIsEditDealOpen] = useState(false);
     const [editingDeal, setEditingDeal] = useState<DealWithColumn | null>(null);
-    const [newDeal, setNewDeal] = useState({
-        title: "",
-        value: "",
-        status: "open" as DealStatus,
-        notes: "",
-        appointment_datetime: "",
-        professional_id: "",
-        service_id: "",
-    });
 
     const getContactInitials = (name: string) => {
         if (!name || name.trim() === "") return "?";
@@ -271,25 +267,13 @@ export const ContactModal = ({
     };
 
     // Funções de CRUD para negócios
-    const handleCreateDeal = async () => {
-        if (!newDeal.title.trim() || !newDeal.value || !user?.id) return;
+    const handleDealCreated = async () => {
+        // Fetch deals for this contact
+        if (!contact.id || !user?.id) return;
 
         try {
-            const dealData = {
-                title: newDeal.title.trim(),
-                value: parseFloat(newDeal.value),
-                status: newDeal.status,
-                notes: newDeal.notes.trim() || null,
-                appointment_datetime: newDeal.appointment_datetime || null,
-                professional_id: newDeal.professional_id || null,
-                service_id: newDeal.service_id || null,
-                contact_id: contact.id,
-                user_id: user.id,
-            };
-
-            const { data, error } = await supabase
+            const { data: dealsData, error } = await supabase
                 .from("deals")
-                .insert([dealData])
                 .select(
                     `
                     id,
@@ -297,41 +281,26 @@ export const ContactModal = ({
                     value,
                     status,
                     created_at,
+                    updated_at,
                     appointment_datetime,
                     notes,
                     professional_id,
-                    service_id
-                `
+                    service_id,
+                    contact_id,
+                    user_id
+                  `
                 )
-                .single();
+                .eq("contact_id", contact.id)
+                .order("created_at", { ascending: false });
 
-            if (error) throw error;
+            if (error) {
+                console.error("Error fetching contact deals:", error);
+                return;
+            }
 
-            setDeals((prev) => [data, ...prev]);
-
-            // Reset form
-            setNewDeal({
-                title: "",
-                value: "",
-                status: "open",
-                notes: "",
-                appointment_datetime: "",
-                professional_id: "",
-                service_id: "",
-            });
-            setIsNewDealOpen(false);
-
-            toast({
-                title: "Negócio criado",
-                description: "O negócio foi criado com sucesso.",
-            });
+            setDeals(dealsData || []);
         } catch (error) {
-            console.error("Error creating deal:", error);
-            toast({
-                title: "Erro",
-                description: "Não foi possível criar o negócio.",
-                variant: "destructive",
-            });
+            console.error("Error fetching contact deals:", error);
         }
     };
 
@@ -366,10 +335,13 @@ export const ContactModal = ({
                     value,
                     status,
                     created_at,
+                    updated_at,
                     appointment_datetime,
                     notes,
                     professional_id,
-                    service_id
+                    service_id,
+                    contact_id,
+                    user_id
                 `
                 )
                 .single();
@@ -457,10 +429,13 @@ export const ContactModal = ({
                         value,
                         status,
                         created_at,
+                        updated_at,
                         appointment_datetime,
                         notes,
                         professional_id,
-                        service_id
+                        service_id,
+                        contact_id,
+                        user_id
                       `
                     )
                     .eq("contact_id", contact.id)
@@ -944,369 +919,50 @@ export const ContactModal = ({
                 </DialogContent>
             </Dialog>
 
-            {/* Modal de Novo Negócio */}
-            <Dialog open={isNewDealOpen} onOpenChange={setIsNewDealOpen}>
-                <DialogContent className="max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>Novo Negócio</DialogTitle>
-                    </DialogHeader>
-                    <div className="space-y-4">
-                        <div>
-                            <Label htmlFor="deal-title">Título</Label>
-                            <Input
-                                id="deal-title"
-                                value={newDeal.title}
-                                onChange={(e) =>
-                                    setNewDeal({
-                                        ...newDeal,
-                                        title: e.target.value,
-                                    })
-                                }
-                                placeholder="Digite o título do negócio"
-                            />
-                        </div>
-                        <div>
-                            <Label htmlFor="deal-value">Valor</Label>
-                            <Input
-                                id="deal-value"
-                                type="number"
-                                value={newDeal.value}
-                                onChange={(e) =>
-                                    setNewDeal({
-                                        ...newDeal,
-                                        value: e.target.value,
-                                    })
-                                }
-                                placeholder="0.00"
-                            />
-                        </div>
-                        <div>
-                            <Label htmlFor="deal-service">Serviço</Label>
-                            <Select
-                                value={newDeal.service_id}
-                                onValueChange={(value) =>
-                                    setNewDeal({
-                                        ...newDeal,
-                                        service_id: value,
-                                    })
-                                }
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Selecione um serviço" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {services.map((service) => (
-                                        <SelectItem
-                                            key={service.id}
-                                            value={service.id}
-                                        >
-                                            {service.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div>
-                            <Label htmlFor="deal-professional">
-                                Profissional
-                            </Label>
-                            <Select
-                                value={newDeal.professional_id}
-                                onValueChange={(value) =>
-                                    setNewDeal({
-                                        ...newDeal,
-                                        professional_id: value,
-                                    })
-                                }
-                                disabled={professionals.length === 0}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue
-                                        placeholder={
-                                            professionals.length === 0
-                                                ? "Nenhum profissional cadastrado"
-                                                : "Selecione um profissional"
-                                        }
-                                    />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {professionals.length > 0 ? (
-                                        [...professionals]
-                                            .sort((a, b) =>
-                                                a.name.localeCompare(b.name)
-                                            )
-                                            .map((professional) => (
-                                                <SelectItem
-                                                    key={professional.id}
-                                                    value={professional.id}
-                                                >
-                                                    {professional.name}
-                                                </SelectItem>
-                                            ))
-                                    ) : (
-                                        <SelectItem
-                                            value="no-professional"
-                                            disabled
-                                        >
-                                            Nenhum profissional disponível
-                                        </SelectItem>
-                                    )}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div>
-                            <Label htmlFor="deal-status">Status</Label>
-                            <Select
-                                value={newDeal.status}
-                                onValueChange={(value) =>
-                                    setNewDeal({
-                                        ...newDeal,
-                                        status: value as DealStatus,
-                                    })
-                                }
-                            >
-                                <SelectTrigger>
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="open">Aberto</SelectItem>
-                                    <SelectItem value="won">Ganho</SelectItem>
-                                    <SelectItem value="lost">
-                                        Perdido
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div>
-                            <Label htmlFor="deal-date">
-                                Data e Horário do Agendamento
-                            </Label>
-                            <DateTimePicker
-                                selected={
-                                    newDeal.appointment_datetime
-                                        ? new Date(newDeal.appointment_datetime)
-                                        : null
-                                }
-                                onChange={(date) => {
-                                    setNewDeal({
-                                        ...newDeal,
-                                        appointment_datetime: date
-                                            ? formatLocalDateTime(date)
-                                            : "",
-                                    });
-                                }}
-                                placeholder="Selecione data e horário"
-                            />
-                        </div>
-                        <div>
-                            <Label htmlFor="deal-notes">Observações</Label>
-                            <Textarea
-                                id="deal-notes"
-                                value={newDeal.notes}
-                                onChange={(e) =>
-                                    setNewDeal({
-                                        ...newDeal,
-                                        notes: e.target.value,
-                                    })
-                                }
-                                placeholder="Observações sobre o negócio"
-                                rows={3}
-                            />
-                        </div>
-                        <div className="flex justify-end space-x-2 pt-4">
-                            <Button
-                                variant="outline"
-                                onClick={() => setIsNewDealOpen(false)}
-                            >
-                                Cancelar
-                            </Button>
-                            <Button onClick={handleCreateDeal}>
-                                Criar Negócio
-                            </Button>
-                        </div>
-                    </div>
-                </DialogContent>
-            </Dialog>
+            <CreateDealModal
+                open={isNewDealOpen}
+                onOpenChange={setIsNewDealOpen}
+                onSuccess={handleDealCreated}
+                selectedContact={contact}
+                services={services}
+                professionals={professionals}
+                contacts={[contact]}
+            />
 
             {/* Modal de Editar Negócio */}
-            <Dialog open={isEditDealOpen} onOpenChange={setIsEditDealOpen}>
-                <DialogContent className="max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>Editar Negócio</DialogTitle>
-                    </DialogHeader>
-                    {editingDeal && (
-                        <div className="space-y-4">
-                            <div>
-                                <Label htmlFor="edit-deal-title">Título</Label>
-                                <Input
-                                    id="edit-deal-title"
-                                    value={editingDeal.title}
-                                    onChange={(e) =>
-                                        setEditingDeal({
-                                            ...editingDeal,
-                                            title: e.target.value,
-                                        })
-                                    }
-                                    placeholder="Digite o título do negócio"
-                                />
-                            </div>
-                            <div>
-                                <Label htmlFor="edit-deal-value">Valor</Label>
-                                <Input
-                                    id="edit-deal-value"
-                                    type="number"
-                                    value={editingDeal.value}
-                                    onChange={(e) =>
-                                        setEditingDeal({
-                                            ...editingDeal,
-                                            value: Number(e.target.value),
-                                        })
-                                    }
-                                    placeholder="0.00"
-                                />
-                            </div>
-                            <div>
-                                <Label htmlFor="edit-deal-service">
-                                    Serviço
-                                </Label>
-                                <Select
-                                    value={editingDeal.service_id || ""}
-                                    onValueChange={(value) =>
-                                        setEditingDeal({
-                                            ...editingDeal,
-                                            service_id: value,
-                                        })
-                                    }
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Selecione um serviço" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {services.map((service) => (
-                                            <SelectItem
-                                                key={service.id}
-                                                value={service.id}
-                                            >
-                                                {service.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div>
-                                <Label htmlFor="edit-deal-professional">
-                                    Profissional
-                                </Label>
-                                <Select
-                                    value={editingDeal.professional_id || ""}
-                                    onValueChange={(value) =>
-                                        setEditingDeal({
-                                            ...editingDeal,
-                                            professional_id: value || null,
-                                        })
-                                    }
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Selecione um profissional" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {[...professionals]
-                                            .sort((a, b) =>
-                                                a.name.localeCompare(b.name)
-                                            )
-                                            .map((professional) => (
-                                                <SelectItem
-                                                    key={professional.id}
-                                                    value={professional.id}
-                                                >
-                                                    {professional.name}
-                                                </SelectItem>
-                                            ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div>
-                                <Label htmlFor="edit-deal-status">Status</Label>
-                                <Select
-                                    value={editingDeal.status}
-                                    onValueChange={(value) =>
-                                        setEditingDeal({
-                                            ...editingDeal,
-                                            status: value as DealStatus,
-                                        })
-                                    }
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="open">
-                                            Aberto
-                                        </SelectItem>
-                                        <SelectItem value="won">
-                                            Ganho
-                                        </SelectItem>
-                                        <SelectItem value="lost">
-                                            Perdido
-                                        </SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div>
-                                <Label htmlFor="edit-deal-date">
-                                    Data e Horário do Agendamento
-                                </Label>
-                                <DateTimePicker
-                                    selected={
-                                        editingDeal.appointment_datetime
-                                            ? new Date(
-                                                  editingDeal.appointment_datetime
-                                              )
-                                            : null
-                                    }
-                                    onChange={(date) => {
-                                        setEditingDeal({
-                                            ...editingDeal,
-                                            appointment_datetime: date
-                                                ? formatLocalDateTime(date)
-                                                : null,
-                                        });
-                                    }}
-                                    placeholder="Selecione data e horário"
-                                />
-                            </div>
-                            <div>
-                                <Label htmlFor="edit-deal-notes">
-                                    Observações
-                                </Label>
-                                <Textarea
-                                    id="edit-deal-notes"
-                                    value={editingDeal.notes || ""}
-                                    onChange={(e) =>
-                                        setEditingDeal({
-                                            ...editingDeal,
-                                            notes: e.target.value,
-                                        })
-                                    }
-                                    placeholder="Observações sobre o negócio"
-                                    rows={3}
-                                />
-                            </div>
-                            <div className="flex justify-end space-x-2 pt-4">
-                                <Button
-                                    variant="outline"
-                                    onClick={() => setIsEditDealOpen(false)}
-                                >
-                                    Cancelar
-                                </Button>
-                                <Button onClick={handleUpdateDeal}>
-                                    Salvar Alterações
-                                </Button>
-                            </div>
-                        </div>
-                    )}
-                </DialogContent>
-            </Dialog>
+            <EditDealModal
+                open={isEditDealOpen}
+                onOpenChange={setIsEditDealOpen}
+                deal={
+                    editingDeal
+                        ? {
+                              ...editingDeal,
+                              status: editingDeal.status as DealStatus,
+                              value: editingDeal.value || null,
+                          }
+                        : null
+                }
+                services={services}
+                professionals={professionals}
+                contacts={[contact]}
+                onSuccess={(updatedDeal) => {
+                    // Atualizar a lista de negócios
+                    setDeals((prev) =>
+                        prev.map((deal) =>
+                            deal.id === updatedDeal.id
+                                ? {
+                                      ...deal,
+                                      ...updatedDeal,
+                                      status: updatedDeal.status as string,
+                                      value: updatedDeal.value || 0,
+                                  }
+                                : deal
+                        )
+                    );
+                    setIsEditDealOpen(false);
+                    setEditingDeal(null);
+                }}
+            />
         </>
     );
 };

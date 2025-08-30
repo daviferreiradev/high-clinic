@@ -17,6 +17,7 @@ import {
     Zap,
     Sparkles,
     Briefcase,
+    Calendar,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { WhatsAppOnboarding } from "./WhatsAppOnboarding";
@@ -31,6 +32,7 @@ import { SettingsView } from "./SettingsView";
 import { HelpCenter } from "./HelpCenter";
 import { ChatView } from "./ChatView";
 import { AIView } from "./AIView";
+import { AgendaPage } from "@/pages/AgendaPage";
 import { Contact } from "@/types/dashboard";
 
 export const DashboardLayout = () => {
@@ -40,6 +42,7 @@ export const DashboardLayout = () => {
     const [activeTab, setActiveTab] = useState<
         | "pipeline"
         | "chat"
+        | "agenda"
         | "analytics"
         | "ai"
         | "settings"
@@ -160,6 +163,8 @@ export const DashboardLayout = () => {
                 return <DashboardView onOpenChat={handleOpenChat} />;
             case "chat":
                 return <ChatView initialContact={selectedChatContact} />;
+            case "agenda":
+                return <AgendaPage />;
             case "contacts":
                 return <ContactsManager onOpenChat={handleOpenChat} />;
             case "tags":
@@ -264,6 +269,27 @@ export const DashboardLayout = () => {
                             <MessageCircle className="w-4 h-4 flex-shrink-0" />
                             {!sidebarCollapsed && (
                                 <span className="ml-2">Chat</span>
+                            )}
+                        </Button>
+                        <Button
+                            variant={
+                                activeTab === "agenda" ? "default" : "ghost"
+                            }
+                            onClick={() => handleTabChange("agenda")}
+                            className={`w-full ${
+                                sidebarCollapsed
+                                    ? "justify-center px-0"
+                                    : "justify-start"
+                            } ${
+                                activeTab === "agenda"
+                                    ? ""
+                                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                            }`}
+                            title={sidebarCollapsed ? "Agenda" : ""}
+                        >
+                            <Calendar className="w-4 h-4 flex-shrink-0" />
+                            {!sidebarCollapsed && (
+                                <span className="ml-2">Agenda</span>
                             )}
                         </Button>
                         <Button

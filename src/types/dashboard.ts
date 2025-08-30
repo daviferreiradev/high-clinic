@@ -36,12 +36,13 @@ export interface Contact {
   totalDealsValue?: number; // Soma total dos deals deste contato
 }
 
-export interface Deal {
+// Interface for KanbanBoard deals (with contact object)
+export interface KanbanDeal {
   id: string;
   title: string;
   value: number;
   status: string;
-  contact: Contact;
+  contact: Contact; // Singular - for KanbanBoard
   created_at: string;
   expected_close_date: string | null;
   notes: string | null;
@@ -51,11 +52,35 @@ export interface Deal {
   isContact?: boolean; // Flag to distinguish contact cards from deal cards
 }
 
+// Interface for Agenda/Modal deals (with Supabase relations)
+export interface Deal {
+  id: string;
+  title: string;
+  value: number | null;
+  status: string;
+  created_at: string;
+  appointment_datetime: string | null;
+  notes: string | null;
+  contact_id: string;
+  professional_id: string | null;
+  service_id: string | null;
+  contacts?: {
+    name: string | null;
+    whatsapp_number: string;
+  };
+  professionals?: {
+    name: string;
+  };
+  services?: {
+    name: string;
+  };
+}
+
 export interface PipelineColumn {
   id: string;
   name: string;
   color: string;
   position: number;
-  deals: Deal[];
+  deals: KanbanDeal[]; // Use KanbanDeal for pipeline columns
   totalValue?: number; // Soma total dos valores de todos os deals desta coluna
 }

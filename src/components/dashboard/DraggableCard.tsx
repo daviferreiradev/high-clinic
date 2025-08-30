@@ -10,11 +10,11 @@ import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Separator } from "@/components/ui/separator";
 import { ContactTagsManager } from "./ContactTagsManager";
-import { Deal, Contact } from "@/types/dashboard";
+import { KanbanDeal, Contact } from "@/types/dashboard";
 import { formatPhoneNumber } from "@/lib/phone-utils";
 
 interface DraggableCardProps {
-    deal: Deal;
+    deal: KanbanDeal;
     onOpenChat?: (contact: Contact) => void;
     onContactDetails: (contact: Contact) => void;
     formatCurrency: (value: number) => string;
@@ -56,27 +56,32 @@ export const DraggableCard = memo(
                                         <AvatarImage
                                             src={
                                                 deal.contact
-                                                    .profile_picture_url ||
+                                                    ?.profile_picture_url ||
                                                 undefined
                                             }
                                         />
                                         <AvatarFallback className="bg-secondary text-secondary-foreground text-sm">
-                                            {getContactInitials(
-                                                deal.contact.name
-                                            )}
+                                            {deal.contact?.name
+                                                ? getContactInitials(
+                                                      deal.contact.name
+                                                  )
+                                                : "?"}
                                         </AvatarFallback>
                                     </Avatar>
                                     <div className="flex-1">
                                         <h4 className="font-medium text-sm">
-                                            {deal.contact.name || "Sem nome"}
+                                            {deal.contact?.name || "Sem nome"}
                                         </h4>
                                         <p className="text-xs text-muted-foreground">
-                                            {formatPhoneNumber(
-                                                deal.contact.whatsapp_number
-                                            )}
+                                            {deal.contact?.whatsapp_number
+                                                ? formatPhoneNumber(
+                                                      deal.contact
+                                                          .whatsapp_number
+                                                  )
+                                                : "Sem telefone"}
                                         </p>
                                         {/* Show total deals value for contact */}
-                                        {deal.contact.totalDealsValue !==
+                                        {deal.contact?.totalDealsValue !==
                                             undefined &&
                                             deal.contact.totalDealsValue >
                                                 0 && (
@@ -95,7 +100,9 @@ export const DraggableCard = memo(
                                         size="sm"
                                         onClick={(e) => {
                                             e.stopPropagation();
-                                            onContactDetails(deal.contact);
+                                            if (deal.contact) {
+                                                onContactDetails(deal.contact);
+                                            }
                                         }}
                                     >
                                         <MoreHorizontal className="w-4 h-4" />
@@ -116,7 +123,7 @@ export const DraggableCard = memo(
                                 {/* Tags */}
                                 <div className="min-h-[24px]">
                                     <ContactTagsManager
-                                        contactId={deal.contact.id}
+                                        contactId={deal.contact?.id || ""}
                                         maxTags={3}
                                     />
                                 </div>
@@ -132,7 +139,9 @@ export const DraggableCard = memo(
                                         size="sm"
                                         onClick={(e) => {
                                             e.stopPropagation();
-                                            onOpenChat?.(deal.contact);
+                                            if (deal.contact) {
+                                                onOpenChat?.(deal.contact);
+                                            }
                                         }}
                                         className="h-6 px-2 flex items-center"
                                     >

@@ -52,21 +52,6 @@ interface Message {
     media_url: string | null;
 }
 
-interface Deal {
-    id: string;
-    title: string;
-    value: number;
-    status: "open" | "won" | "lost";
-    notes: string | null;
-    appointment_datetime: string | null;
-    contact_id: string;
-    user_id: string;
-    professional_id: string | null;
-    service_id: string | null;
-    created_at: string;
-    updated_at: string;
-}
-
 interface ChatViewProps {
     initialContact?: Contact | null;
 }
@@ -80,9 +65,6 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
         null
     );
     const [messages, setMessages] = useState<Message[]>([]);
-    const [deals, setDeals] = useState<Deal[]>([]);
-    const [services, setServices] = useState<Service[]>([]);
-    const [professionals, setProfessionals] = useState<Professional[]>([]);
     const [searchTerm, setSearchTerm] = useState("");
     const [loading, setLoading] = useState(true);
 
@@ -133,70 +115,12 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
         [user?.id, toast]
     );
 
-    const loadDeals = useCallback(
-        async (contactId: string) => {
-            try {
-                const { data, error } = await supabase
-                    .from("deals")
-                    .select("*")
-                    .eq("contact_id", contactId)
-                    .eq("user_id", user?.id)
-                    .order("created_at", { ascending: false });
-
-                if (error) throw error;
-                setDeals((data as Deal[]) || []);
-            } catch (error) {
-                console.error("Erro ao carregar negócios:", error);
-                toast({
-                    title: "Erro",
-                    description: "Não foi possível carregar os negócios.",
-                    variant: "destructive",
-                });
-            }
-        },
-        [user?.id, toast]
-    );
-
-    const loadServices = useCallback(async () => {
-        try {
-            const { data, error } = await supabase
-                .from("services")
-                .select("*")
-                .eq("user_id", user?.id)
-                .order("name", { ascending: true });
-
-            if (error) throw error;
-            setServices(data || []);
-        } catch (error) {
-            console.error("Erro ao carregar serviços:", error);
-            // Don't show toast for services error since it's optional
-        }
-    }, [user?.id]);
-
-    const loadProfessionals = useCallback(async () => {
-        try {
-            const { data, error } = await supabase
-                .from("professionals")
-                .select("*")
-                .eq("user_id", user?.id)
-                .order("name", { ascending: true });
-
-            if (error) throw error;
-            setProfessionals(data || []);
-        } catch (error) {
-            console.error("Erro ao carregar profissionais:", error);
-            // Don't show toast for professionals error since it's optional
-        }
-    }, [user?.id]);
-
-    // Carregar contatos e serviços
+    // Carregar contatos
     useEffect(() => {
         if (user) {
             loadContacts();
-            loadServices();
-            loadProfessionals();
         }
-    }, [user, loadContacts, loadServices, loadProfessionals]);
+    }, [user, loadContacts]);
 
     // Definir contato inicial quando fornecido via props ou navigation state
     useEffect(() => {
@@ -254,7 +178,6 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
                         if (selectedContact?.id === payload.old.id) {
                             setSelectedContact(null);
                             setMessages([]);
-                            setDeals([]);
                         }
                     }
                 }
@@ -273,9 +196,8 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
     useEffect(() => {
         if (selectedContact) {
             loadMessages(selectedContact.id);
-            loadDeals(selectedContact.id);
         }
-    }, [selectedContact, loadMessages, loadDeals]);
+    }, [selectedContact, loadMessages]);
 
     // Configurar subscription para mensagens em tempo real
     useEffect(() => {
@@ -351,68 +273,6 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
         };
     }, [selectedContact, user]);
 
-    // Configurar subscription para deals em tempo real
-    useEffect(() => {
-        if (!selectedContact || !user) return;
-
-        console.log(
-            `Setting up deals subscription for contact ${selectedContact.id}`
-        );
-
-        const dealsChannel = supabase
-            .channel(`chat-deals-${selectedContact.id}`)
-            .on(
-                "postgres_changes",
-                {
-                    event: "*",
-                    schema: "public",
-                    table: "deals",
-                    filter: `contact_id=eq.${selectedContact.id}`,
-                },
-                (payload) => {
-                    console.log("Real-time deal change:", payload);
-
-                    if (payload.eventType === "INSERT") {
-                        const newDeal = payload.new as Deal;
-                        if (newDeal.user_id !== user.id) return;
-
-                        setDeals((prev) => {
-                            const exists = prev.some(
-                                (deal) => deal.id === newDeal.id
-                            );
-                            if (exists) return prev;
-                            return [newDeal, ...prev];
-                        });
-                    } else if (payload.eventType === "UPDATE") {
-                        setDeals((prev) =>
-                            prev.map((deal) =>
-                                deal.id === payload.new.id
-                                    ? { ...deal, ...payload.new }
-                                    : deal
-                            )
-                        );
-                    } else if (payload.eventType === "DELETE") {
-                        setDeals((prev) =>
-                            prev.filter((deal) => deal.id !== payload.old.id)
-                        );
-                    }
-                }
-            )
-            .subscribe((status) => {
-                console.log(
-                    `Deals subscription status for contact ${selectedContact.id}:`,
-                    status
-                );
-            });
-
-        return () => {
-            console.log(
-                `Unsubscribing from deals for contact ${selectedContact.id}`
-            );
-            dealsChannel.unsubscribe();
-        };
-    }, [selectedContact, user]);
-
     const sendMessage = async (content: string) => {
         if (!selectedContact || !content.trim() || !user) return;
 
@@ -448,109 +308,6 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
             toast({
                 title: "Erro",
                 description: "Não foi possível enviar a mensagem.",
-                variant: "destructive",
-            });
-        }
-    };
-
-    const createDeal = async (
-        dealData: Omit<
-            Deal,
-            "id" | "contact_id" | "user_id" | "created_at" | "updated_at"
-        >
-    ) => {
-        if (!selectedContact) return;
-
-        try {
-            const newDeal = {
-                ...dealData,
-                contact_id: selectedContact.id,
-                user_id: user?.id,
-            };
-
-            const { data, error } = await supabase
-                .from("deals")
-                .insert([newDeal])
-                .select()
-                .single();
-
-            if (error) throw error;
-
-            setDeals((prev) => [data as Deal, ...prev]);
-
-            toast({
-                title: "Negócio criado",
-                description: "O negócio foi criado com sucesso.",
-            });
-        } catch (error) {
-            console.error("Erro ao criar negócio:", error);
-            toast({
-                title: "Erro",
-                description: "Não foi possível criar o negócio.",
-                variant: "destructive",
-            });
-        }
-    };
-
-    const updateDeal = async (
-        dealId: string,
-        dealData: Partial<
-            Omit<
-                Deal,
-                "id" | "contact_id" | "user_id" | "created_at" | "updated_at"
-            >
-        >
-    ) => {
-        try {
-            const { data, error } = await supabase
-                .from("deals")
-                .update(dealData)
-                .eq("id", dealId)
-                .eq("user_id", user?.id)
-                .select()
-                .single();
-
-            if (error) throw error;
-
-            setDeals((prev) =>
-                prev.map((deal) => (deal.id === dealId ? (data as Deal) : deal))
-            );
-
-            toast({
-                title: "Negócio atualizado",
-                description: "O negócio foi atualizado com sucesso.",
-            });
-        } catch (error) {
-            console.error("Erro ao atualizar negócio:", error);
-            toast({
-                title: "Erro",
-                description: "Não foi possível atualizar o negócio.",
-                variant: "destructive",
-            });
-        }
-    };
-
-    const deleteDeal = async (dealId: string) => {
-        try {
-            const { error } = await supabase
-                .from("deals")
-                .delete()
-                .eq("id", dealId)
-                .eq("user_id", user?.id);
-
-            if (error) throw error;
-
-            setDeals((prev) => prev.filter((deal) => deal.id !== dealId));
-
-            toast({
-                title: "Negócio excluído",
-                description: "O negócio foi excluído com sucesso.",
-            });
-        } catch (error) {
-            console.error("Erro ao excluir negócio:", error);
-            toast({
-                title: "Erro",
-                description: "Não foi possível excluir o negócio.",
                 variant: "destructive",
             });
         }
@@ -624,13 +381,11 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
                 <div className="w-96 border-l border-border">
                     {selectedContact ? (
                         <DealsPanel
-                            contact={selectedContact}
-                            deals={deals}
-                            services={services}
-                            professionals={professionals}
-                            onCreateDeal={createDeal}
-                            onUpdateDeal={updateDeal}
-                            onDeleteDeal={deleteDeal}
+                            contactId={selectedContact.id}
+                            contactName={selectedContact.name}
+                            contactWhatsappNumber={
+                                selectedContact.whatsapp_number
+                            }
                         />
                     ) : (
                         <div className="flex h-full items-center justify-center">
