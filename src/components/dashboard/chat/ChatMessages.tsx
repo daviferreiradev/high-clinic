@@ -5,8 +5,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
     Send,
-    Phone,
-    Video,
     MoreVertical,
     Smile,
     Paperclip,
@@ -49,12 +47,14 @@ interface ChatMessagesProps {
     contact: Contact;
     messages: Message[];
     onSendMessage: (content: string) => void;
+    onOpenContactModal?: () => void;
 }
 
 export const ChatMessages = ({
     contact,
     messages,
     onSendMessage,
+    onOpenContactModal,
 }: ChatMessagesProps) => {
     const { user } = useAuth();
     const [newMessage, setNewMessage] = useState("");
@@ -378,13 +378,11 @@ export const ChatMessages = ({
                         </div>
                     </div>
                     <div className="flex items-center space-x-2">
-                        <Button variant="ghost" size="icon">
-                            <Phone className="w-4 h-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon">
-                            <Video className="w-4 h-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon">
+                        <Button 
+                            variant="ghost" 
+                            size="icon"
+                            onClick={onOpenContactModal}
+                        >
                             <MoreVertical className="w-4 h-4" />
                         </Button>
                     </div>

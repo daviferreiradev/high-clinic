@@ -68,9 +68,9 @@ export const ContactsList = ({
                     <div
                         key={contact.id}
                         onClick={() => onSelectContact(contact)}
-                        className={`p-3 rounded-lg cursor-pointer transition-colors hover:bg-accent ${
+                        className={`p-3 rounded-lg cursor-pointer transition-colors hover:bg-accent border-b border-border last:border-b-0 ${
                             selectedContact?.id === contact.id
-                                ? "bg-accent border border-primary/20"
+                                ? "bg-accent border border-primary/20 border-b border-border"
                                 : ""
                         }`}
                     >

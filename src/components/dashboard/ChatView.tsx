@@ -26,6 +26,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ContactsList } from "@/components/dashboard/chat/ContactsList";
 import { ChatMessages } from "@/components/dashboard/chat/ChatMessages";
 import { DealsPanel } from "@/components/dashboard/chat/DealsPanel";
+import { ContactModal } from "@/components/dashboard/ContactModal";
 import { Database } from "@/types/database.types";
 
 type Service = Database["public"]["Tables"]["services"]["Row"];
@@ -67,6 +68,7 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
     const [messages, setMessages] = useState<Message[]>([]);
     const [searchTerm, setSearchTerm] = useState("");
     const [loading, setLoading] = useState(true);
+    const [showContactModal, setShowContactModal] = useState(false);
 
     const loadContacts = useCallback(async () => {
         try {
@@ -336,7 +338,7 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
                 {/* Coluna da esquerda - Lista de contatos */}
                 <div className="w-80 border-r border-border flex flex-col">
                     <div className="p-4 border-b border-border">
-                        <h2 className="text-lg font-semibold mb-3">
+                        <h2 className="text-lg font-medium mb-3">
                             Conversas
                         </h2>
                         <div className="relative">
@@ -364,6 +366,7 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
                             contact={selectedContact}
                             messages={messages}
                             onSendMessage={sendMessage}
+                            onOpenContactModal={() => setShowContactModal(true)}
                         />
                     ) : (
                         <div className="flex-1 flex items-center justify-center text-muted-foreground">
@@ -399,6 +402,32 @@ export const ChatView = ({ initialContact }: ChatViewProps) => {
                     )}
                 </div>
             </div>
+
+            {/* Modal de informações do contato */}
+            {showContactModal && selectedContact && (
+                <ContactModal
+                    contact={{
+                        ...selectedContact,
+                        email: null,
+                        notes: null,
+                        updated_at: selectedContact.created_at,
+                        user_id: user?.id || "",
+                    }}
+                    onClose={() => setShowContactModal(false)}
+                    onContactUpdate={(updatedContact) => {
+                        setContacts(prev => 
+                            prev.map(contact => 
+                                contact.id === updatedContact.id 
+                                    ? { ...contact, ...updatedContact }
+                                    : contact
+                            )
+                        );
+                        if (selectedContact?.id === updatedContact.id) {
+                            setSelectedContact(prev => prev ? { ...prev, ...updatedContact } : null);
+                        }
+                    }}
+                />
+            )}
         </div>
     );
 };

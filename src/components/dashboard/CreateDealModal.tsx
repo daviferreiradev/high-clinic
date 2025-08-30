@@ -46,6 +46,7 @@ import { TimePicker } from "@/components/ui/time-picker";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { formatLocalDateTime } from "@/lib/date-time-utils";
 import { cn } from "@/lib/utils";
 
 type DealStatus = "open" | "won" | "lost";
@@ -140,7 +141,7 @@ export const CreateDealModal = ({
     useEffect(() => {
         if (open) {
             const initialDateTime = selectedDate
-                ? selectedDate.toISOString()
+                ? formatLocalDateTime(selectedDate)
                 : "";
             const initialContactId = selectedContact?.id || "";
 
@@ -850,7 +851,7 @@ export const CreateDealModal = ({
                                 setNewDeal({
                                     ...newDeal,
                                     appointment_datetime:
-                                        date?.toISOString() || "",
+                                        date ? formatLocalDateTime(date) : "",
                                 });
                                 clearFieldError("appointment_datetime");
                             }}

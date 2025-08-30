@@ -254,7 +254,7 @@ export const DealCard = ({
             >
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Confirmar Exclusão</DialogTitle>
+                        <DialogTitle className="mb-2">Confirmar Exclusão</DialogTitle>
                         <DialogDescription>
                             Tem certeza que deseja excluir o negócio "
                             {deal.title}"?

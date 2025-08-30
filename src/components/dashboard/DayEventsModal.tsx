@@ -112,7 +112,7 @@ export const DayEventsModal = ({
                         </div>
                         <Button
                             onClick={onCreateNew}
-                            className="h-10 px-5 font-medium mr-6"
+                            className="h-8 px-3 font-medium mr-6"
                         >
                             <Plus className="w-4 h-4" />
                             Novo Negócio

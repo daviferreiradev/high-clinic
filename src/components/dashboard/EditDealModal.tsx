@@ -44,6 +44,7 @@ import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { formatLocalDateTime } from "@/lib/date-time-utils";
 import { cn } from "@/lib/utils";
 
 type DealStatus = "open" | "won" | "lost";
@@ -197,7 +198,7 @@ export const EditDealModal = ({
                 status: formData.status,
                 notes: formData.notes.trim() || null,
                 appointment_datetime:
-                    formData.appointment_datetime?.toISOString() || null,
+                    formData.appointment_datetime ? formatLocalDateTime(formData.appointment_datetime) : null,
                 contact_id: formData.contact_id,
                 professional_id: formData.professional_id || null,
                 service_id: formData.service_id || null,
