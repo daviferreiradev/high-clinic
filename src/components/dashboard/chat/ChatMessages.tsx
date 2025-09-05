@@ -3,18 +3,13 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import {
-    Send,
-    MoreVertical,
-    Smile,
-    Paperclip,
-    Zap,
-} from "lucide-react";
+import { Send, MoreVertical, Smile, Paperclip, Zap } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
 import { FileUploadModal } from "./FileUploadModal";
 import { QuickResponseModal } from "./QuickResponseModal";
+import { MediaMessage } from "./MediaMessage";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Database } from "@/types/database.types";
@@ -70,7 +65,7 @@ export const ChatMessages = ({
     // Carregar respostas rápidas para os atalhos
     const loadQuickResponses = useCallback(async () => {
         if (!user?.id) return;
-        
+
         try {
             const { data, error } = await supabase
                 .from("quick_responses")
@@ -114,39 +109,46 @@ export const ChatMessages = ({
     // Função para processar atalhos de resposta rápida
     const handleMessageChange = async (value: string) => {
         // Verificar se a mensagem termina com um atalho de resposta rápida
-        const words = value.split(' ');
+        const words = value.split(" ");
         const lastWord = words[words.length - 1];
-        
-        if (lastWord.startsWith('/') && lastWord.length > 1) {
+
+        if (lastWord.startsWith("/") && lastWord.length > 1) {
             const shortcut = lastWord.substring(1); // Remove o "/"
-            const matchingResponse = quickResponses.find(r => r.shortcut === shortcut);
-            
+            const matchingResponse = quickResponses.find(
+                (r) => r.shortcut === shortcut
+            );
+
             if (matchingResponse) {
                 // Substituir o atalho pelo conteúdo da resposta rápida
-                const newText = words.slice(0, -1).join(' ');
-                const finalText = newText ? `${newText} ${matchingResponse.content}` : matchingResponse.content;
-                
+                const newText = words.slice(0, -1).join(" ");
+                const finalText = newText
+                    ? `${newText} ${matchingResponse.content}`
+                    : matchingResponse.content;
+
                 setNewMessage(finalText);
-                
+
                 // Incrementar contador de uso
                 try {
                     await supabase
                         .from("quick_responses")
-                        .update({ usage_count: (matchingResponse.usage_count || 0) + 1 })
+                        .update({
+                            usage_count:
+                                (matchingResponse.usage_count || 0) + 1,
+                        })
                         .eq("id", matchingResponse.id);
                 } catch (error) {
                     console.error("Erro ao atualizar contador:", error);
                 }
-                
+
                 return;
             }
         }
-        
+
         setNewMessage(value);
     };
 
     const handleQuickResponseSelect = (content: string) => {
-        setNewMessage(newMessage + (newMessage ? ' ' : '') + content);
+        setNewMessage(newMessage + (newMessage ? " " : "") + content);
         textareaRef.current?.focus();
     };
 
@@ -378,8 +380,8 @@ export const ChatMessages = ({
                         </div>
                     </div>
                     <div className="flex items-center space-x-2">
-                        <Button 
-                            variant="ghost" 
+                        <Button
+                            variant="ghost"
                             size="icon"
                             onClick={onOpenContactModal}
                         >
@@ -400,37 +402,78 @@ export const ChatMessages = ({
                             </p>
                         </div>
                     ) : (
-                        messages.map((message) => (
-                            <div
-                                key={message.id}
-                                className={`flex ${
-                                    message.is_from_contact
-                                        ? "justify-start"
-                                        : "justify-end"
-                                }`}
-                            >
+                        messages.map((message) => {
+                            const isMediaMessage =
+                                message.message_type !== "text" &&
+                                [
+                                    "image",
+                                    "video",
+                                    "audio",
+                                    "document",
+                                    "sticker",
+                                ].includes(message.message_type);
+
+                            // Log media message detection
+                            if (isMediaMessage) {
+                                console.log(
+                                    "🎯 [CHAT MESSAGES] Media message detected:",
+                                    {
+                                        id: message.id,
+                                        type: message.message_type,
+                                        hasMediaUrl: !!message.media_url,
+                                        mediaUrl: message.media_url,
+                                        content: message.content,
+                                        isFromContact: message.is_from_contact,
+                                    }
+                                );
+                            }
+
+                            return (
                                 <div
-                                    className={`max-w-[70%] rounded-2xl px-4 py-2 ${
+                                    key={message.id}
+                                    className={`flex ${
                                         message.is_from_contact
-                                            ? "bg-muted text-foreground"
-                                            : "bg-primary text-primary-foreground"
+                                            ? "justify-start"
+                                            : "justify-end"
                                     }`}
                                 >
-                                    <p className="text-sm whitespace-pre-wrap">
-                                        {message.content}
-                                    </p>
-                                    <p
-                                        className={`text-xs mt-1 ${
+                                    <div
+                                        className={`max-w-[40%] rounded-2xl p-2 ${
                                             message.is_from_contact
-                                                ? "text-muted-foreground"
-                                                : "text-primary-foreground/70"
+                                                ? "bg-muted text-foreground"
+                                                : "bg-primary text-primary-foreground"
                                         }`}
                                     >
-                                        {formatMessageTime(message.timestamp)}
-                                    </p>
+                                        {isMediaMessage ? (
+                                            <div className="flex flex-col">
+                                                <MediaMessage
+                                                    content={message.content}
+                                                    mediaUrl={message.media_url}
+                                                    messageType={
+                                                        message.message_type
+                                                    }
+                                                />
+                                            </div>
+                                        ) : (
+                                            <p className="text-sm whitespace-pre-wrap">
+                                                {message.content}
+                                            </p>
+                                        )}
+                                        <p
+                                            className={`text-xs mt-1 ${
+                                                message.is_from_contact
+                                                    ? "text-muted-foreground"
+                                                    : "text-primary-foreground/70"
+                                            }`}
+                                        >
+                                            {formatMessageTime(
+                                                message.timestamp
+                                            )}
+                                        </p>
+                                    </div>
                                 </div>
-                            </div>
-                        ))
+                            );
+                        })
                     )}
                     <div ref={messagesEndRef} />
                 </div>

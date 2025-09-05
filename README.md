@@ -41,3 +41,5 @@ supabase functions deploy
 ## FORÇAR REMOÇÃO CONTAINER DOCKER LOCAL
 docker ps -a
 docker rm -f $(docker ps -a -q --filter "name=apmsbgwnnmbdzphrhmgf")
+
+docker rm -f $(docker ps -a -q --filter "name=high-clinic")

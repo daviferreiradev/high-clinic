@@ -25,6 +25,40 @@ function getEvolutionConfig() {
   }
 }
 
+function getFileExtension(mimetype?: string, fileName?: string): string {
+  // Primeiro tentar obter a extensão do nome do arquivo
+  if (fileName && fileName.includes('.')) {
+    const ext = fileName.split('.').pop();
+    if (ext) return `.${ext}`;
+  }
+  
+  // Caso contrário, mapear a partir do MIME type
+  const mimeToExt: Record<string, string> = {
+    'image/jpeg': '.jpg',
+    'image/jpg': '.jpg',
+    'image/png': '.png',
+    'image/gif': '.gif',
+    'image/webp': '.webp',
+    'image/svg+xml': '.svg',
+    'video/mp4': '.mp4',
+    'video/mpeg': '.mpeg',
+    'video/webm': '.webm',
+    'video/avi': '.avi',
+    'audio/mpeg': '.mp3',
+    'audio/wav': '.wav',
+    'audio/ogg': '.ogg',
+    'audio/mp4': '.m4a',
+    'application/pdf': '.pdf',
+    'application/msword': '.doc',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+    'application/vnd.ms-excel': '.xls',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+    'text/plain': '.txt',
+  };
+  
+  return mimetype ? (mimeToExt[mimetype] || '.bin') : '.bin';
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders })
@@ -106,7 +140,7 @@ serve(async (req) => {
       }
 
       let endpoint = ''
-      const payload: Record<string, any> = {}
+      const payload: Record<string, unknown> = {}
 
       if (message_type === 'text') {
         endpoint = `${config.api_url}/message/sendText/${settings.evolution_instance_name}`;
@@ -141,6 +175,47 @@ serve(async (req) => {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
+      }
+
+      // Para arquivos enviados via base64, salvar primeiro no Supabase Storage
+      let finalMediaUrl = media_url;
+      
+      if (message_type === 'media' && media && !media_url) {
+        try {
+          // Converter base64 para buffer
+          const base64Data = media.includes(',') ? media.split(',')[1] : media;
+          const buffer = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
+          
+          // Gerar nome único para o arquivo
+          const timestamp = Date.now();
+          const fileExtension = getFileExtension(mimetype, fileName);
+          const storagePath = `sent/${user_id}/${timestamp}_${fileName || 'file'}${fileExtension}`;
+          
+          console.log('Uploading sent media to storage:', storagePath);
+          
+          // Upload para o bucket message-media
+          const { data: uploadData, error: uploadError } = await supabase.storage
+            .from('message-media')
+            .upload(storagePath, buffer, {
+              contentType: mimetype || 'application/octet-stream',
+              upsert: false
+            });
+            
+          if (uploadError) {
+            console.error('Error uploading sent media:', uploadError);
+            // Continuar sem URL se o upload falhar
+          } else {
+            // Obter URL pública acessível do frontend
+            finalMediaUrl = `http://localhost:54321/storage/v1/object/public/message-media/${storagePath}`;
+            console.log('Sent media uploaded successfully:', finalMediaUrl);
+            
+            // Para Evolution API, manter o base64 original devido a compatibilidade
+            // finalMediaUrl será usado apenas para salvar no banco
+          }
+        } catch (error) {
+          console.error('Error processing sent media:', error);
+          // Continuar com base64 se houver erro
+        }
       }
 
       console.log('Sending message to Evolution API:', payload)
@@ -179,7 +254,7 @@ serve(async (req) => {
           whatsapp_message_id: messageData.key?.id,
           content: message_type === 'text' ? message : (caption || fileName || 'Arquivo enviado'),
           message_type: message_type === 'text' ? 'text' : dbMessageType,
-          media_url: message_type === 'media' && media_url ? media_url : null,
+          media_url: finalMediaUrl,
           is_from_contact: false,
           timestamp: new Date().toISOString()
         })
