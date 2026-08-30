@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { X, Upload, FileText, Image, Video, File } from "lucide-react";
+import { X, Upload, FileText, Image, Video, File, Music } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface FileUploadModalProps {
@@ -23,14 +23,18 @@ export const FileUploadModal = ({
     const getFileIcon = (mimeType: string) => {
         if (mimeType.startsWith("image/")) return <Image className="w-8 h-8" />;
         if (mimeType.startsWith("video/")) return <Video className="w-8 h-8" />;
+        if (mimeType.startsWith("audio/")) return <Music className="w-8 h-8" />;
         if (mimeType.includes("pdf") || mimeType.includes("document"))
             return <FileText className="w-8 h-8" />;
         return <File className="w-8 h-8" />;
     };
 
-    const getMediaType = (mimeType: string): "image" | "video" | "document" => {
+    const getMediaType = (
+        mimeType: string
+    ): "image" | "video" | "document" | "audio" => {
         if (mimeType.startsWith("image/")) return "image";
         if (mimeType.startsWith("video/")) return "video";
+        if (mimeType.startsWith("audio/")) return "audio";
         return "document";
     };
 

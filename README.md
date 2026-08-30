@@ -1,45 +1,51 @@
-## API BACKEND
-supabase start
-supabase stop
+## AMBIENTE
 
-## SUPABASE LINK 
+Projeto unico: **producao** `apmsbgwnnmbdzphrhmgf` (nao usamos mais Supabase local nem staging).
+
+Link inicial (uma vez):
+
+```
 npx supabase unlink
-
-### STG
-supabase link --project-ref uiiqqlcxrasinmkoimyi
-
-### PRD
 supabase link --project-ref apmsbgwnnmbdzphrhmgf
+```
 
 ## BANCO DE DADOS
-supabase db reset
-supabase functions deploy --no-verify-jwt
-supabase functions deploy <nome_da_funcao> --no-verify-jwt
-supabase db push
-supabase db diff (gerar migrations automaticamente)
 
+```
+supabase db push                     # aplica migrations no remoto
+supabase db diff                     # gera migrations automaticamente
+```
 
 ## EDGE FUNCTIONS
-supabase functions serve
-supabase functions serve --no-verify-jwt
-supabase functions serve --env-file ./supabase/.env.local --no-verify-jwt
 
+```
+supabase functions deploy                          # deploya todas
+supabase functions deploy <nome_da_funcao> --no-verify-jwt
+supabase functions serve --env-file ./supabase/.env.local --no-verify-jwt   # teste local contra o remoto
+```
 
-## ATUALIZAR SUPABASE
-scoop update supabase
+Secrets das functions em producao:
 
-
-## DOCKER
-docker network connect supabase_network_apmsbgwnnmbdzphrhmgf evolution_api
-
+```
+supabase secrets list
+supabase secrets set EVOLUTION_API_URL=... EVOLUTION_API_KEY=... EVOLUTION_WEBHOOK_SECRET=...
+```
 
 ## DEPLOY
+
+```
 supabase db push
 supabase functions deploy
+```
 
+## ATUALIZAR SUPABASE CLI
 
-## FORÇAR REMOÇÃO CONTAINER DOCKER LOCAL
-docker ps -a
-docker rm -f $(docker ps -a -q --filter "name=apmsbgwnnmbdzphrhmgf")
+```
+scoop update supabase
+```
 
-docker rm -f $(docker ps -a -q --filter "name=high-clinic")
+## DOCKER (Evolution API)
+
+```
+docker network connect supabase_network_apmsbgwnnmbdzphrhmgf evolution_api
+```

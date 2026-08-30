@@ -99,8 +99,8 @@ serve(async (req) => {
         })
       }
 
-      // Para mensagens de mídia, media ou media_url é obrigatório
-      if (message_type === 'media' && !media && !media_url) {
+      // Para mensagens de mídia/voz, media ou media_url é obrigatório
+      if ((message_type === 'media' || message_type === 'voice') && !media && !media_url) {
         return new Response('Missing required field: media or media_url', {
           status: 400,
           headers: corsHeaders
@@ -151,24 +151,64 @@ serve(async (req) => {
           presence: 'composing',
           linkPreview: false
         };
-      } else if (message_type === 'media') {
-        // Usar o novo endpoint da Evolution API v2 para sendMedia
-        endpoint = `${config.api_url}/message/sendMedia/${settings.evolution_instance_name}`;
-
-        // Usar número direto se fornecido, senão usar do banco
+      } else if (message_type === 'media' || message_type === 'voice') {
+        // Usar diferentes endpoints baseado no tipo de mídia
         const whatsappNumber = number || contact.whatsapp_number;
 
-        payload.number = whatsappNumber;
-        payload.mediatype = mediatype || 'document';
-        payload.mimetype = mimetype || 'application/octet-stream';
-        payload.caption = caption || message || '';
-        payload.fileName = fileName || 'file';
+        if (mediatype === 'audio' || message_type === 'voice') {
+          // Para áudio/voz, usar endpoint de áudio com parâmetros específicos para mensagem de voz
+          endpoint = `${config.api_url}/message/sendMedia/${settings.evolution_instance_name}`;
+          
+          payload.number = whatsappNumber;
+          payload.mediatype = 'audio';
+          payload.mimetype = mimetype || 'audio/ogg; codecs=opus';
+          
+          // Usar base64 se fornecido, senão usar URL
+          if (media) {
+            payload.media = media; // Base64 string para áudio
+          } else if (media_url) {
+            payload.media = media_url; // URL pública para áudio
+          }
+          
+          // Para mensagens de voz, não incluir caption nem fileName
+          // Isso fará o WhatsApp tratar como mensagem de voz
+          if (message_type === 'voice') {
+            // Mensagem de voz nunca tem caption
+            // Não incluir fileName para que seja tratado como mensagem de voz
+          } else {
+            // Para áudios comuns, só incluir caption se ela foi fornecida
+            if (caption && caption.trim() !== '') {
+              payload.caption = caption.trim();
+            }
+            payload.fileName = fileName || 'audio';
+          }
+          
+          // Parâmetros específicos para otimizar como mensagem de voz
+          payload.options = {
+            delay: 1200,
+            presence: 'recording' // Mostra status "gravando áudio"
+          };
+        } else {
+          // Para outros tipos de mídia, usar endpoint padrão sendMedia
+          endpoint = `${config.api_url}/message/sendMedia/${settings.evolution_instance_name}`;
 
-        // Usar base64 se fornecido, senão usar URL
-        if (media) {
-          payload.media = media; // Base64 string
-        } else if (media_url) {
-          payload.media = media_url; // URL pública
+          payload.number = whatsappNumber;
+          payload.mediatype = mediatype || 'document';
+          payload.mimetype = mimetype || 'application/octet-stream';
+          
+          // Só incluir caption se ela foi fornecida manualmente (não vazia)
+          if (caption && caption.trim() !== '') {
+            payload.caption = caption.trim();
+          }
+          
+          payload.fileName = fileName || 'file';
+
+          // Usar base64 se fornecido, senão usar URL
+          if (media) {
+            payload.media = media; // Base64 string
+          } else if (media_url) {
+            payload.media = media_url; // URL pública
+          }
         }
       } else {
         return new Response(JSON.stringify({ error: 'Invalid message type' }), {
@@ -197,7 +237,7 @@ serve(async (req) => {
           const { data: uploadData, error: uploadError } = await supabase.storage
             .from('message-media')
             .upload(storagePath, buffer, {
-              contentType: mimetype || 'application/octet-stream',
+              contentType: mimetype === 'audio/mpeg' ? 'audio/mpeg' : (mimetype || 'application/octet-stream'),
               upsert: false
             });
             
@@ -206,7 +246,8 @@ serve(async (req) => {
             // Continuar sem URL se o upload falhar
           } else {
             // Obter URL pública acessível do frontend
-            finalMediaUrl = `http://localhost:54321/storage/v1/object/public/message-media/${storagePath}`;
+            const publicBaseUrl = Deno.env.get('PUBLIC_SUPABASE_URL') ?? Deno.env.get('SUPABASE_URL') ?? '';
+            finalMediaUrl = `${publicBaseUrl}/storage/v1/object/public/message-media/${storagePath}`;
             console.log('Sent media uploaded successfully:', finalMediaUrl);
             
             // Para Evolution API, manter o base64 original devido a compatibilidade
@@ -242,9 +283,36 @@ serve(async (req) => {
 
       // Mapear mediatype para message_type válido
       let dbMessageType = 'document'; // Default
-      if (mediatype === 'image') dbMessageType = 'image';
-      else if (mediatype === 'video') dbMessageType = 'video';
-      else if (mediatype === 'audio') dbMessageType = 'audio';
+      if (message_type === 'voice') {
+        dbMessageType = 'audio'; // Mensagem de voz é salva como áudio no banco
+      } else if (mediatype === 'image') {
+        dbMessageType = 'image';
+      } else if (mediatype === 'video') {
+        dbMessageType = 'video';
+      } else if (mediatype === 'audio') {
+        dbMessageType = 'audio';
+      }
+
+      // Determinar o conteúdo a ser salvo no banco
+      let contentToSave = '';
+      if (message_type === 'text') {
+        contentToSave = message;
+      } else if (message_type === 'voice') {
+        contentToSave = 'Mensagem de voz';
+      } else {
+        // Para mídia, só usar caption se ela foi fornecida manualmente
+        if (caption && caption.trim() !== '') {
+          contentToSave = caption.trim();
+        } else {
+          // Para diferentes tipos de mídia, usar descrições genéricas
+          switch (mediatype) {
+            case 'image': contentToSave = 'Imagem'; break;
+            case 'video': contentToSave = 'Vídeo'; break;
+            case 'audio': contentToSave = 'Áudio'; break;
+            default: contentToSave = 'Arquivo';
+          }
+        }
+      }
 
       const { data: savedMessage, error: saveError } = await supabase
         .from('messages')
@@ -252,7 +320,7 @@ serve(async (req) => {
           user_id: user_id,
           contact_id: contact_id,
           whatsapp_message_id: messageData.key?.id,
-          content: message_type === 'text' ? message : (caption || fileName || 'Arquivo enviado'),
+          content: contentToSave,
           message_type: message_type === 'text' ? 'text' : dbMessageType,
           media_url: finalMediaUrl,
           is_from_contact: false,

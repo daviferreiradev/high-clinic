@@ -169,7 +169,7 @@ type WebhookMessage = {
   imageMessage?: { caption?: string; url?: string; mediaUrl?: string; mimetype?: string; mediaKey?: string }
   videoMessage?: { caption?: string; url?: string; mediaUrl?: string; mimetype?: string; mediaKey?: string }
   audioMessage?: { url?: string; mediaUrl?: string; mimetype?: string; mediaKey?: string }
-  documentMessage?: { fileName?: string; url?: string; mediaUrl?: string; mimetype?: string; mediaKey?: string }
+  documentMessage?: { fileName?: string; caption?: string; url?: string; mediaUrl?: string; mimetype?: string; mediaKey?: string }
     contactMessage?: { displayName?: string }
     locationMessage?: unknown
   stickerMessage?: { url?: string; mediaUrl?: string; mimetype?: string; mediaKey?: string }
@@ -504,11 +504,13 @@ async function extractMessageContent(message: WebhookMessage, userId: string): P
     const doc = message.message.documentMessage
     console.log('📄 [MESSAGE CONTENT] Document data:', {
       fileName: doc.fileName,
+      caption: doc.caption,
       hasUrl: !!doc.url,
       hasMediaUrl: !!doc.mediaUrl,
       hasMediaKey: !!doc.mediaKey
     })
-    content = doc.fileName || 'Documento'
+    // Para documentos, usar caption se disponível, senão usar descrição genérica
+    content = doc.caption || 'Documento'
     type = 'document'
     const originalUrl = doc.url || doc.mediaUrl
     mediaUrl = await archiveMediaFile(originalUrl, type, userId, message.key?.id || '', doc.fileName, doc.mimetype, doc.mediaKey)

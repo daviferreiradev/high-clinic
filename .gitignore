@@ -30,3 +30,5 @@ yarn.lock
 # Supabase
 supabase/.temp/
 supabase/.branches/
+supabase/snippets/
+supabase/.env.local

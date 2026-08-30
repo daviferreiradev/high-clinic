@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "@/components/ui/button";
+import { ImageLightbox } from "./ImageLightbox";
 
 interface MediaMessageProps {
     content: string;
@@ -22,6 +23,8 @@ export const MediaMessage = ({
     const [isPlaying, setIsPlaying] = useState(false);
     const [imageError, setImageError] = useState(false);
     const [stickerError, setStickerError] = useState(false);
+    const [audioError, setAudioError] = useState(false);
+    const [showLightbox, setShowLightbox] = useState(false);
     // Audio specific state
     const audioRef = useRef<HTMLAudioElement | null>(null);
     const [audioDuration, setAudioDuration] = useState<number>(0);
@@ -40,6 +43,7 @@ export const MediaMessage = ({
         // Reset error state when the URL changes
         setImageError(false);
         setStickerError(false);
+        setAudioError(false);
     }, [mediaUrl, content, messageType]);
 
     const formatTime = (secs: number) => {
@@ -54,13 +58,26 @@ export const MediaMessage = ({
     const toggleAudioPlay = useCallback(() => {
         const el = audioRef.current;
         if (!el) return;
+
         if (el.paused) {
-            el.play().catch((err) =>
-                console.error(
-                    "❌ [MEDIA MESSAGE] Falha ao reproduzir áudio",
-                    err
-                )
-            );
+            // Verificar se o áudio está carregado
+            if (el.readyState === 0) {
+                console.log("🔄 [MEDIA MESSAGE] Carregando áudio primeiro...");
+                el.load();
+                return;
+            }
+
+            el.play().catch((err) => {
+                console.error("❌ [MEDIA MESSAGE] Falha ao reproduzir áudio", {
+                    error: err,
+                    url: el.src,
+                    readyState: el.readyState,
+                    networkState: el.networkState,
+                });
+
+                // Definir erro para mostrar fallback
+                setAudioError(true);
+            });
         } else {
             el.pause();
         }
@@ -75,9 +92,13 @@ export const MediaMessage = ({
     };
 
     useEffect(() => {
-        if (messageType !== "audio") return;
+        if (messageType !== "audio" || !mediaUrl) return;
+
         const el = audioRef.current;
         if (!el) return;
+
+        setIsAudioLoading(true);
+
         const onLoadedMeta = () => {
             setAudioDuration(el.duration);
             setIsAudioLoading(false);
@@ -89,18 +110,38 @@ export const MediaMessage = ({
             setIsPlaying(false);
             setAudioCurrent(0);
         };
-        setIsAudioLoading(el.readyState < 2); // HAVE_CURRENT_DATA
+        const onLoadStart = () => setIsAudioLoading(true);
+        const onCanPlay = () => setIsAudioLoading(false);
+        const onError = (e: Event) => {
+            setIsAudioLoading(false);
+            setAudioError(true);
+            const target = e.target as HTMLAudioElement;
+            console.error("❌ [MEDIA MESSAGE] Erro ao carregar áudio:", {
+                url: mediaUrl,
+                error: target.error,
+                networkState: target.networkState,
+                readyState: target.readyState,
+            });
+        };
+
+        el.addEventListener("loadstart", onLoadStart);
         el.addEventListener("loadedmetadata", onLoadedMeta);
+        el.addEventListener("canplay", onCanPlay);
         el.addEventListener("timeupdate", onTime);
         el.addEventListener("play", onPlay);
         el.addEventListener("pause", onPause);
         el.addEventListener("ended", onEnded);
+        el.addEventListener("error", onError);
+
         return () => {
+            el.removeEventListener("loadstart", onLoadStart);
             el.removeEventListener("loadedmetadata", onLoadedMeta);
+            el.removeEventListener("canplay", onCanPlay);
             el.removeEventListener("timeupdate", onTime);
             el.removeEventListener("play", onPlay);
             el.removeEventListener("pause", onPause);
             el.removeEventListener("ended", onEnded);
+            el.removeEventListener("error", onError);
         };
     }, [messageType, mediaUrl]);
 
@@ -139,25 +180,33 @@ export const MediaMessage = ({
                     );
                 }
                 return (
-                    <img
-                        src={mediaUrl}
-                        alt={content || "Imagem"}
-                        className="w-full max-w-[320px] sm:max-w-[400px] md:max-w-[480px] max-h-[60vh] rounded-lg object-contain cursor-pointer"
-                        onClick={() => window.open(mediaUrl, "_blank")}
-                        onError={() => {
-                            console.error(
-                                "❌ [MEDIA MESSAGE] onError triggered for image:",
-                                mediaUrl
-                            );
-                            setImageError(true);
-                        }}
-                        onLoad={() =>
-                            console.log(
-                                "✅ [MEDIA MESSAGE] Image loaded successfully:",
-                                mediaUrl
-                            )
-                        }
-                    />
+                    <>
+                        <img
+                            src={mediaUrl}
+                            alt={content || "Imagem"}
+                            className="w-full max-w-[320px] sm:max-w-[400px] md:max-w-[480px] max-h-[60vh] rounded-lg object-contain cursor-pointer hover:opacity-90 transition-opacity"
+                            onClick={() => setShowLightbox(true)}
+                            onError={() => {
+                                console.error(
+                                    "❌ [MEDIA MESSAGE] onError triggered for image:",
+                                    mediaUrl
+                                );
+                                setImageError(true);
+                            }}
+                            onLoad={() =>
+                                console.log(
+                                    "✅ [MEDIA MESSAGE] Image loaded successfully:",
+                                    mediaUrl
+                                )
+                            }
+                        />
+                        <ImageLightbox
+                            isOpen={showLightbox}
+                            onClose={() => setShowLightbox(false)}
+                            imageUrl={mediaUrl}
+                            altText={content || "Imagem"}
+                        />
+                    </>
                 );
 
             case "sticker":
@@ -208,6 +257,43 @@ export const MediaMessage = ({
                 );
 
             case "audio":
+                if (audioError) {
+                    return (
+                        <div className="w-full max-w-[360px] select-none">
+                            <div className="flex items-center gap-3 p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
+                                <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900 flex items-center justify-center">
+                                    <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400" />
+                                </div>
+                                <div className="flex-1">
+                                    <p className="text-sm font-medium text-red-800 dark:text-red-200">
+                                        Erro ao carregar áudio
+                                    </p>
+                                    <p className="text-xs text-red-600 dark:text-red-400">
+                                        Formato não suportado pelo navegador
+                                    </p>
+                                </div>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        const link =
+                                            document.createElement("a");
+                                        link.href = mediaUrl;
+                                        link.download = "audio.mp3";
+                                        document.body.appendChild(link);
+                                        link.click();
+                                        document.body.removeChild(link);
+                                    }}
+                                    className="flex-shrink-0"
+                                >
+                                    <Download className="w-4 h-4 mr-1" />
+                                    Baixar
+                                </Button>
+                            </div>
+                        </div>
+                    );
+                }
+
                 return (
                     <div className="w-full max-w-[360px] select-none">
                         <div className="flex items-center gap-3 p-3 rounded-xl bg-muted/50 backdrop-blur-sm border">
@@ -266,18 +352,59 @@ export const MediaMessage = ({
                                     <span>{formatTime(audioDuration)}</span>
                                 </div>
                             </div>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                    const link = document.createElement("a");
+                                    link.href = mediaUrl;
+                                    link.download = "audio.mp3";
+                                    document.body.appendChild(link);
+                                    link.click();
+                                    document.body.removeChild(link);
+                                }}
+                                className="flex-shrink-0 h-8 w-8"
+                                title="Baixar áudio"
+                            >
+                                <Download className="w-4 h-4" />
+                            </Button>
                         </div>
                         <audio
                             ref={audioRef}
-                            src={mediaUrl}
                             preload="metadata"
                             className="hidden"
-                        />
+                        >
+                            <source src={mediaUrl} type="audio/mpeg" />
+                            <source src={mediaUrl} type="audio/mp3" />
+                            <source src={mediaUrl} type="audio/wav" />
+                            <source src={mediaUrl} type="audio/ogg" />
+                            <source src={mediaUrl} type="audio/webm" />
+                            <source src={mediaUrl} type="audio/m4a" />
+                            Seu navegador não suporta o elemento de áudio.
+                        </audio>
                         {isAudioLoading && (
                             <p className="mt-1 text-xs text-muted-foreground">
                                 Carregando áudio...
                             </p>
                         )}
+
+                        {/* Fallback HTML5 audio controls - aparece se houver problema */}
+                        <div className="mt-2">
+                            <audio
+                                controls
+                                className="w-full max-w-[320px] h-8"
+                                style={{
+                                    display: audioError ? "block" : "none",
+                                }}
+                            >
+                                <source src={mediaUrl} type="audio/mpeg" />
+                                <source src={mediaUrl} type="audio/mp3" />
+                                <source src={mediaUrl} type="audio/wav" />
+                                <source src={mediaUrl} type="audio/ogg" />
+                                <source src={mediaUrl} type="audio/webm" />
+                                Seu navegador não suporta reprodução de áudio.
+                            </audio>
+                        </div>
                     </div>
                 );
 
@@ -335,21 +462,40 @@ export const MediaMessage = ({
         <>
             {renderMediaContent()}
             {(() => {
-                const placeholders: Record<string, string> = {
-                    image: "Imagem",
-                    video: "Vídeo",
-                    audio: "Áudio",
-                    document: "Documento",
-                    sticker: "Figurinha",
-                };
                 const trimmed = (content || "").trim();
-                const isPlaceholder =
-                    trimmed !== "" && placeholders[messageType] === trimmed;
-                // Evita duplicar em documentos (já mostramos o nome dentro do link)
-                const shouldShow =
-                    !!trimmed &&
-                    !isPlaceholder &&
-                    !["sticker", "document"].includes(messageType);
+
+                // Lista de textos que são apenas nomes de arquivo ou placeholders
+                const fileNamePatterns = [
+                    /^audio_\d+\.(mp3|wav|ogg|webm)$/i, // arquivos de áudio gerados
+                    /^image_\d+\.(jpg|jpeg|png|gif|webp)$/i, // arquivos de imagem gerados
+                    /^video_\d+\.(mp4|avi|mov|webm)$/i, // arquivos de vídeo gerados
+                    /^document_\d+\.(pdf|doc|docx|txt|xlsx|pptx)$/i, // arquivos de documento gerados
+                    /^\d{8}_\d{6}_.*\.(pdf|doc|docx|txt|xlsx|pptx)$/i, // documentos com timestamp
+                    /^file_\d+\.(pdf|doc|docx|txt|xlsx|pptx)$/i, // arquivos genéricos
+                    /^untitled\.(pdf|doc|docx|txt|xlsx|pptx)$/i, // arquivos sem nome
+                ];
+
+                const placeholders = [
+                    "Imagem",
+                    "Vídeo",
+                    "Áudio",
+                    "Documento",
+                    "Figurinha",
+                ];
+
+                // Verifica se é apenas um placeholder ou nome de arquivo gerado
+                const isPlaceholder = placeholders.includes(trimmed);
+                const isGeneratedFileName = fileNamePatterns.some((pattern) =>
+                    pattern.test(trimmed)
+                );
+
+                // Só mostra o texto se for uma legenda real (não placeholder nem nome de arquivo)
+                const hasRealCaption =
+                    trimmed && !isPlaceholder && !isGeneratedFileName;
+
+                // Aplicar a mesma regra para todos os tipos de mídia, incluindo documentos
+                const shouldShow = hasRealCaption;
+
                 return shouldShow ? (
                     <p className="text-sm mt-1 max-w-[85vw] sm:max-w-[400px] md:max-w-[480px] break-words">
                         {trimmed}

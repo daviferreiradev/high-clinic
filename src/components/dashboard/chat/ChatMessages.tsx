@@ -3,11 +3,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, MoreVertical, Smile, Paperclip, Zap } from "lucide-react";
+import { Send, MoreVertical, Smile, Paperclip, Zap, Mic } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
 import { FileUploadModal } from "./FileUploadModal";
+import { VoiceRecorder } from "./VoiceRecorder";
 import { QuickResponseModal } from "./QuickResponseModal";
 import { MediaMessage } from "./MediaMessage";
 import { supabase } from "@/integrations/supabase/client";
@@ -55,6 +56,7 @@ export const ChatMessages = ({
     const [newMessage, setNewMessage] = useState("");
     const [showEmojiPicker, setShowEmojiPicker] = useState(false);
     const [showQuickResponseModal, setShowQuickResponseModal] = useState(false);
+    const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [quickResponses, setQuickResponses] = useState<QuickResponse[]>([]);
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -200,9 +202,12 @@ export const ChatMessages = ({
         });
     };
 
-    const getMediaType = (mimeType: string): "image" | "video" | "document" => {
+    const getMediaType = (
+        mimeType: string
+    ): "image" | "video" | "document" | "audio" => {
         if (mimeType.startsWith("image/")) return "image";
         if (mimeType.startsWith("video/")) return "video";
+        if (mimeType.startsWith("audio/")) return "audio";
         return "document";
     };
 
@@ -222,7 +227,7 @@ export const ChatMessages = ({
                 number: contact.whatsapp_number,
                 mediatype: getMediaType(file.type),
                 mimetype: file.type,
-                caption: caption || "",
+                caption: caption?.trim() || "", // Só enviar se não estiver vazia
                 media: base64Data,
                 fileName: file.name,
                 message_type: "media",
@@ -252,6 +257,63 @@ export const ChatMessages = ({
         }
     };
 
+    const sendVoiceMessage = async (audioBlob: Blob, duration: number) => {
+        if (!user || !contact) {
+            throw new Error("Usuário ou contato não encontrado");
+        }
+
+        try {
+            // Converter áudio para base64
+            const base64Data = await convertBlobToBase64(audioBlob);
+
+            // Preparar dados para a Evolution API v2
+            // Usar audio/ogg para mensagens de voz (formato preferido do WhatsApp)
+            const mediaData = {
+                user_id: user.id,
+                contact_id: contact.id,
+                number: contact.whatsapp_number,
+                mediatype: "audio",
+                mimetype: "audio/ogg; codecs=opus", // Formato nativo do WhatsApp para voz
+                caption: "",
+                media: base64Data,
+                fileName: `voice_${Date.now()}.ogg`,
+                message_type: "voice", // Tipo específico para mensagem de voz
+            };
+
+            // Enviar via função do Supabase que chama a Evolution API
+            const { error: sendError } = await supabase.functions.invoke(
+                "evolution-send",
+                {
+                    body: mediaData,
+                }
+            );
+
+            if (sendError) {
+                console.error("Error sending voice message:", sendError);
+                throw new Error(sendError.message || "Erro ao enviar áudio");
+            }
+
+            setShowVoiceRecorder(false);
+        } catch (error) {
+            console.error("Error in sendVoiceMessage:", error);
+            throw error;
+        }
+    };
+
+    const convertBlobToBase64 = (blob: Blob): Promise<string> => {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.readAsDataURL(blob);
+            reader.onload = () => {
+                const result = reader.result as string;
+                // Remove o prefix para enviar apenas o base64
+                const base64Only = result.split(",")[1];
+                resolve(base64Only);
+            };
+            reader.onerror = () => reject(new Error("Error reading blob"));
+        });
+    };
+
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = e.target.files;
         if (!files || files.length === 0) return;
@@ -279,6 +341,12 @@ export const ChatMessages = ({
             "video/avi",
             "video/mov",
             "video/wmv",
+            "audio/mp3",
+            "audio/wav",
+            "audio/ogg",
+            "audio/mpeg",
+            "audio/webm",
+            "audio/m4a",
             "application/pdf",
             "application/msword",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -547,6 +615,16 @@ export const ChatMessages = ({
                             <Button
                                 variant="ghost"
                                 size="icon"
+                                onClick={() => setShowVoiceRecorder(true)}
+                                title="Gravar áudio"
+                                className="h-8 w-8"
+                            >
+                                <Mic className="w-4 h-4" />
+                            </Button>
+
+                            <Button
+                                variant="ghost"
+                                size="icon"
                                 onClick={() => setShowQuickResponseModal(true)}
                                 title="Respostas rápidas"
                                 className="h-8 w-8"
@@ -573,6 +651,14 @@ export const ChatMessages = ({
                     file={selectedFile}
                     onClose={() => setSelectedFile(null)}
                     onSend={sendFileMessage}
+                />
+            )}
+
+            {/* Voice Recorder Modal */}
+            {showVoiceRecorder && (
+                <VoiceRecorder
+                    onClose={() => setShowVoiceRecorder(false)}
+                    onSend={sendVoiceMessage}
                 />
             )}
 
