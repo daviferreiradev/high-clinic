@@ -57,6 +57,7 @@ import { formatPhoneNumber } from "@/lib/phone-utils";
 import { cleanPhoneNumber, isValidBrazilianPhone } from "@/lib/phone-utils";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { formatLocalDateTime } from "@/lib/date-time-utils";
+import { formatCurrency, getInitials } from "@/lib/format-utils";
 
 interface ContactModalProps {
     contact: Contact;
@@ -108,23 +109,6 @@ export const ContactModal = ({
     const [isNewDealOpen, setIsNewDealOpen] = useState(false);
     const [isEditDealOpen, setIsEditDealOpen] = useState(false);
     const [editingDeal, setEditingDeal] = useState<DealWithColumn | null>(null);
-
-    const getContactInitials = (name: string) => {
-        if (!name || name.trim() === "") return "?";
-        return name
-            .split(" ")
-            .map((word) => word[0])
-            .join("")
-            .toUpperCase()
-            .slice(0, 2);
-    };
-
-    const formatCurrency = (value: number) => {
-        return new Intl.NumberFormat("pt-BR", {
-            style: "currency",
-            currency: "BRL",
-        }).format(value);
-    };
 
     const formatFixedDate = (dateString: string) => {
         return format(new Date(dateString), "dd/MM/yyyy 'às' HH:mm", {
@@ -535,7 +519,7 @@ export const ContactModal = ({
                                         }
                                     />
                                     <AvatarFallback className="bg-primary text-primary-foreground">
-                                        {getContactInitials(editedContact.name)}
+                                        {getInitials(editedContact.name)}
                                     </AvatarFallback>
                                 </Avatar>
                                 <div>

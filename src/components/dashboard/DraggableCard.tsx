@@ -12,13 +12,12 @@ import { Separator } from "@/components/ui/separator";
 import { ContactTagsManager } from "./ContactTagsManager";
 import { KanbanDeal, Contact } from "@/types/dashboard";
 import { formatPhoneNumber } from "@/lib/phone-utils";
+import { formatCurrency, getInitials } from "@/lib/format-utils";
 
 interface DraggableCardProps {
     deal: KanbanDeal;
     onOpenChat?: (contact: Contact) => void;
     onContactDetails: (contact: Contact) => void;
-    formatCurrency: (value: number) => string;
-    getContactInitials: (name: string) => string;
 }
 
 export const DraggableCard = memo(
@@ -26,8 +25,6 @@ export const DraggableCard = memo(
         deal,
         onOpenChat,
         onContactDetails,
-        formatCurrency,
-        getContactInitials,
     }: DraggableCardProps) => {
         const {
             attributes,
@@ -62,7 +59,7 @@ export const DraggableCard = memo(
                                         />
                                         <AvatarFallback className="bg-secondary text-secondary-foreground text-sm">
                                             {deal.contact?.name
-                                                ? getContactInitials(
+                                                ? getInitials(
                                                       deal.contact.name
                                                   )
                                                 : "?"}

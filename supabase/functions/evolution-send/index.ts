@@ -1,5 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { getFileExtension } from '../_shared/media.ts'
+import { mapToDbMessageType, buildContentToSave } from '../_shared/message-mapping.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -23,40 +25,6 @@ function getEvolutionConfig() {
     api_url,
     global_api_key
   }
-}
-
-function getFileExtension(mimetype?: string, fileName?: string): string {
-  // Primeiro tentar obter a extensão do nome do arquivo
-  if (fileName && fileName.includes('.')) {
-    const ext = fileName.split('.').pop();
-    if (ext) return `.${ext}`;
-  }
-  
-  // Caso contrário, mapear a partir do MIME type
-  const mimeToExt: Record<string, string> = {
-    'image/jpeg': '.jpg',
-    'image/jpg': '.jpg',
-    'image/png': '.png',
-    'image/gif': '.gif',
-    'image/webp': '.webp',
-    'image/svg+xml': '.svg',
-    'video/mp4': '.mp4',
-    'video/mpeg': '.mpeg',
-    'video/webm': '.webm',
-    'video/avi': '.avi',
-    'audio/mpeg': '.mp3',
-    'audio/wav': '.wav',
-    'audio/ogg': '.ogg',
-    'audio/mp4': '.m4a',
-    'application/pdf': '.pdf',
-    'application/msword': '.doc',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
-    'application/vnd.ms-excel': '.xls',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
-    'text/plain': '.txt',
-  };
-  
-  return mimetype ? (mimeToExt[mimetype] || '.bin') : '.bin';
 }
 
 serve(async (req) => {
@@ -228,7 +196,7 @@ serve(async (req) => {
           
           // Gerar nome único para o arquivo
           const timestamp = Date.now();
-          const fileExtension = getFileExtension(mimetype, fileName);
+          const fileExtension = getFileExtension({ contentType: mimetype, fileName });
           const storagePath = `sent/${user_id}/${timestamp}_${fileName || 'file'}${fileExtension}`;
           
           console.log('Uploading sent media to storage:', storagePath);
@@ -281,38 +249,8 @@ serve(async (req) => {
         })
       }
 
-      // Mapear mediatype para message_type válido
-      let dbMessageType = 'document'; // Default
-      if (message_type === 'voice') {
-        dbMessageType = 'audio'; // Mensagem de voz é salva como áudio no banco
-      } else if (mediatype === 'image') {
-        dbMessageType = 'image';
-      } else if (mediatype === 'video') {
-        dbMessageType = 'video';
-      } else if (mediatype === 'audio') {
-        dbMessageType = 'audio';
-      }
-
-      // Determinar o conteúdo a ser salvo no banco
-      let contentToSave = '';
-      if (message_type === 'text') {
-        contentToSave = message;
-      } else if (message_type === 'voice') {
-        contentToSave = 'Mensagem de voz';
-      } else {
-        // Para mídia, só usar caption se ela foi fornecida manualmente
-        if (caption && caption.trim() !== '') {
-          contentToSave = caption.trim();
-        } else {
-          // Para diferentes tipos de mídia, usar descrições genéricas
-          switch (mediatype) {
-            case 'image': contentToSave = 'Imagem'; break;
-            case 'video': contentToSave = 'Vídeo'; break;
-            case 'audio': contentToSave = 'Áudio'; break;
-            default: contentToSave = 'Arquivo';
-          }
-        }
-      }
+      const dbMessageType = mapToDbMessageType({ message_type, mediatype })
+      const contentToSave = buildContentToSave({ message_type, message, caption, mediatype })
 
       const { data: savedMessage, error: saveError } = await supabase
         .from('messages')
@@ -321,7 +259,7 @@ serve(async (req) => {
           contact_id: contact_id,
           whatsapp_message_id: messageData.key?.id,
           content: contentToSave,
-          message_type: message_type === 'text' ? 'text' : dbMessageType,
+          message_type: dbMessageType,
           media_url: finalMediaUrl,
           is_from_contact: false,
           timestamp: new Date().toISOString()

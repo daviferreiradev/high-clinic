@@ -25,6 +25,7 @@ import {
     SortableContext,
     horizontalListSortingStrategy,
 } from "@dnd-kit/sortable";
+import { formatCurrency, getInitials } from "@/lib/format-utils";
 
 interface KanbanBoardProps {
     onOpenChat?: (contact: Contact) => void;
@@ -502,44 +503,6 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
         }
     };
 
-    // Memoized utility functions for better performance
-    const formatCurrency = useMemo(
-        () => (value: number) =>
-            new Intl.NumberFormat("pt-BR", {
-                style: "currency",
-                currency: "BRL",
-            }).format(value),
-        []
-    );
-
-    const getContactInitials = useMemo(
-        () => (name: string) => {
-            if (!name?.trim()) return "?";
-            return name
-                .split(" ")
-                .map((word) => word[0])
-                .join("")
-                .toUpperCase()
-                .slice(0, 2);
-        },
-        []
-    );
-
-    const formatWhatsAppNumber = useMemo(
-        () => (number: string) => {
-            const cleaned = number.replace(/\D/g, "");
-            if (cleaned.length === 13 && cleaned.startsWith("55")) {
-                const formatted = cleaned.slice(2);
-                return `(${formatted.slice(0, 2)}) ${formatted.slice(
-                    2,
-                    7
-                )}-${formatted.slice(7)}`;
-            }
-            return number;
-        },
-        []
-    );
-
     if (loading) {
         return (
             <div className="flex items-center justify-center py-12">
@@ -590,9 +553,6 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                                     setSelectedContactForModal(contact)
                                 }
                                 onColumnUpdated={fetchPipelineData}
-                                formatCurrency={formatCurrency}
-                                getContactInitials={getContactInitials}
-                                formatWhatsAppNumber={formatWhatsAppNumber}
                             />
                         ))}
                         <AddColumnButton
@@ -657,12 +617,6 @@ export const KanbanBoard = ({ onOpenChat }: KanbanBoardProps) => {
                                                         setSelectedContactForModal(
                                                             contact
                                                         )
-                                                    }
-                                                    formatCurrency={
-                                                        formatCurrency
-                                                    }
-                                                    getContactInitials={
-                                                        getContactInitials
                                                     }
                                                 />
                                             );

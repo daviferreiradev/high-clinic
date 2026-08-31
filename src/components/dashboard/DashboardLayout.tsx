@@ -34,6 +34,7 @@ import { ChatView } from "./ChatView";
 import { AIView } from "./AIView";
 import { AgendaPage } from "@/pages/AgendaPage";
 import { Contact } from "@/types/dashboard";
+import { getInitials } from "@/lib/format-utils";
 
 export const DashboardLayout = () => {
     const { user, signOut } = useAuth();
@@ -142,15 +143,6 @@ export const DashboardLayout = () => {
             navigate("/", { replace: true });
         }
         setActiveTab(tab);
-    };
-
-    const getUserInitials = (name: string) => {
-        return name
-            .split(" ")
-            .map((word) => word[0])
-            .join("")
-            .toUpperCase()
-            .slice(0, 2);
     };
 
     if (showOnboarding) {
@@ -493,7 +485,7 @@ export const DashboardLayout = () => {
                                             }
                                         />
                                         <AvatarFallback className="bg-sidebar-accent text-sidebar-accent-foreground">
-                                            {getUserInitials(
+                                            {getInitials(
                                                 user?.user_metadata
                                                     ?.full_name ||
                                                     user?.email ||
@@ -529,7 +521,7 @@ export const DashboardLayout = () => {
                                         src={user?.user_metadata?.avatar_url}
                                     />
                                     <AvatarFallback className="bg-sidebar-accent text-sidebar-accent-foreground text-xs">
-                                        {getUserInitials(
+                                        {getInitials(
                                             user?.user_metadata?.full_name ||
                                                 user?.email ||
                                                 "U"

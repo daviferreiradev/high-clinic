@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { X, Mic, Square, Play, Pause, Send, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { formatDuration } from "@/lib/format-utils";
 
 interface VoiceRecorderProps {
     onClose: () => void;
@@ -163,12 +164,6 @@ export const VoiceRecorder = ({ onClose, onSend }: VoiceRecorderProps) => {
         }
     };
 
-    const formatTime = (seconds: number): string => {
-        const mins = Math.floor(seconds / 60);
-        const secs = Math.floor(seconds % 60);
-        return `${mins}:${secs.toString().padStart(2, "0")}`;
-    };
-
     return createPortal(
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
             <div className="bg-background rounded-lg p-6 w-full max-w-md shadow-xl border">
@@ -242,7 +237,7 @@ export const VoiceRecorder = ({ onClose, onSend }: VoiceRecorderProps) => {
                         {isRecording && (
                             <div className="space-y-2">
                                 <div className="text-2xl font-mono text-red-500">
-                                    {formatTime(recordingTime)}
+                                    {formatDuration(recordingTime)}
                                 </div>
                                 <div className="text-sm text-muted-foreground">
                                     Gravando...
@@ -268,8 +263,8 @@ export const VoiceRecorder = ({ onClose, onSend }: VoiceRecorderProps) => {
                                     />
                                 </div>
                                 <div className="flex justify-between text-sm text-muted-foreground">
-                                    <span>{formatTime(playbackTime)}</span>
-                                    <span>{formatTime(duration)}</span>
+                                    <span>{formatDuration(playbackTime)}</span>
+                                    <span>{formatDuration(duration)}</span>
                                 </div>
                             </div>
                         )}

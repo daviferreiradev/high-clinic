@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { X, Upload, FileText, Image, Video, File, Music } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { formatFileSize, getMediaType } from "@/lib/format-utils";
 
 interface FileUploadModalProps {
     file: File;
@@ -27,23 +28,6 @@ export const FileUploadModal = ({
         if (mimeType.includes("pdf") || mimeType.includes("document"))
             return <FileText className="w-8 h-8" />;
         return <File className="w-8 h-8" />;
-    };
-
-    const getMediaType = (
-        mimeType: string
-    ): "image" | "video" | "document" | "audio" => {
-        if (mimeType.startsWith("image/")) return "image";
-        if (mimeType.startsWith("video/")) return "video";
-        if (mimeType.startsWith("audio/")) return "audio";
-        return "document";
-    };
-
-    const formatFileSize = (bytes: number): string => {
-        if (bytes === 0) return "0 Bytes";
-        const k = 1024;
-        const sizes = ["Bytes", "KB", "MB", "GB"];
-        const i = Math.floor(Math.log(bytes) / Math.log(k));
-        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
     };
 
     const handleSend = async () => {

@@ -50,6 +50,7 @@ import { DeleteConfirmationModal } from "@/components/dashboard/DeleteConfirmati
 import { DayEventsModal } from "@/components/dashboard/DayEventsModal";
 import { EventDetailModal } from "@/components/dashboard/EventDetailModal";
 import { cn } from "@/lib/utils";
+import { formatCurrency } from "@/lib/format-utils";
 
 interface Deal {
     id: string;
@@ -290,13 +291,6 @@ export const AgendaPage = () => {
         }
     };
 
-    const formatCurrency = (value: number | null) => {
-        if (!value) return "R$ 0,00";
-        return new Intl.NumberFormat("pt-BR", {
-            style: "currency",
-            currency: "BRL",
-        }).format(value);
-    };
 
     const getStatusColor = (status: string) => {
         switch (status) {

@@ -10,6 +10,7 @@ import {
     TrendingUp,
     Calendar,
 } from "lucide-react";
+import { formatCurrency } from "@/lib/format-utils";
 
 interface Metrics {
     totalLeads: number;
@@ -145,13 +146,6 @@ export const AnalyticsView = () => {
             };
         }
     }, [user, fetchMetrics]);
-
-    const formatCurrency = (value: number) => {
-        return new Intl.NumberFormat("pt-BR", {
-            style: "currency",
-            currency: "BRL",
-        }).format(value);
-    };
 
     return (
         <div className="space-y-6 min-w-0 p-8">

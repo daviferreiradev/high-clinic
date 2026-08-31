@@ -19,6 +19,7 @@ import {
     Trash2,
     FileText,
 } from "lucide-react";
+import { formatCurrency } from "@/lib/format-utils";
 
 interface Deal {
     id: string;
@@ -58,13 +59,6 @@ export const EventDetailModal = ({
     onEdit,
     onDelete,
 }: EventDetailModalProps) => {
-    const formatCurrency = (value: number | null) => {
-        if (!value) return "R$ 0,00";
-        return new Intl.NumberFormat("pt-BR", {
-            style: "currency",
-            currency: "BRL",
-        }).format(value);
-    };
 
     const getStatusColor = (status: string) => {
         switch (status) {

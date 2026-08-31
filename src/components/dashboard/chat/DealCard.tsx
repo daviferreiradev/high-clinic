@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { Database } from "@/types/database.types";
+import { formatCurrency } from "@/lib/format-utils";
 
 type Service = Database["public"]["Tables"]["services"]["Row"];
 type Professional = Database["public"]["Tables"]["professionals"]["Row"];
@@ -65,13 +66,6 @@ export const DealCard = ({
     onDelete,
 }: DealCardProps) => {
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-
-    const formatCurrency = (value: number) => {
-        return new Intl.NumberFormat("pt-BR", {
-            style: "currency",
-            currency: "BRL",
-        }).format(value);
-    };
 
     const getStatusIcon = (status: string) => {
         switch (status) {

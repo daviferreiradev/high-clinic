@@ -8,6 +8,7 @@ import {
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { ImageLightbox } from "./ImageLightbox";
+import { formatDuration } from "@/lib/format-utils";
 
 interface MediaMessageProps {
     content: string;
@@ -45,15 +46,6 @@ export const MediaMessage = ({
         setStickerError(false);
         setAudioError(false);
     }, [mediaUrl, content, messageType]);
-
-    const formatTime = (secs: number) => {
-        if (!isFinite(secs)) return "0:00";
-        const m = Math.floor(secs / 60);
-        const s = Math.floor(secs % 60)
-            .toString()
-            .padStart(2, "0");
-        return `${m}:${s}`;
-    };
 
     const toggleAudioPlay = useCallback(() => {
         const el = audioRef.current;
@@ -348,8 +340,8 @@ export const MediaMessage = ({
                                     aria-label="Progresso do áudio"
                                 />
                                 <div className="flex justify-between text-[11px] font-mono text-muted-foreground">
-                                    <span>{formatTime(audioCurrent)}</span>
-                                    <span>{formatTime(audioDuration)}</span>
+                                    <span>{formatDuration(audioCurrent)}</span>
+                                    <span>{formatDuration(audioDuration)}</span>
                                 </div>
                             </div>
                             <Button

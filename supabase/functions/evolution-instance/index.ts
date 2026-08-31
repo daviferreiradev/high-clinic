@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { buildInstanceName } from '../_shared/instance-name.ts'
 
 // Provide a minimal Deno type so VS Code/TS doesn't error in Node context
 declare const Deno: { env: { get: (key: string) => string | undefined } }
@@ -104,17 +105,8 @@ serve(async (req) => {
         )
       }
 
-      // Criar nome da instância baseado no nome da clínica
-      const sanitizedClinicName = profileData.clinic_name
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '') // Remove acentos
-        .replace(/[^a-z0-9]/g, '_') // Replace caracteres especiais com _
-        .replace(/_+/g, '_') // Remove múltiplos _ consecutivos
-        .replace(/^_|_$/g, '') // Remove _ do início e fim
-        .substring(0, 30) // Limita o tamanho
-      
-      const instanceName = `${sanitizedClinicName}_${user_id.substring(0, 8)}`
+      // Criar nome da instancia baseado no nome da clinica
+      const instanceName = buildInstanceName(profileData.clinic_name, user_id)
 
       // Se não existe configuração, criar nova
       if (settingsError && settingsError.code === 'PGRST116') {

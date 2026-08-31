@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import { Database } from "@/types/database.types";
+import { formatCurrency } from "@/lib/format-utils";
 
 type DealStatus = "open" | "won" | "lost";
 type Service = Database["public"]["Tables"]["services"]["Row"];
@@ -208,13 +209,6 @@ export const DealsPanel = ({
                 variant: "destructive",
             });
         }
-    };
-
-    const formatCurrency = (value: number) => {
-        return new Intl.NumberFormat("pt-BR", {
-            style: "currency",
-            currency: "BRL",
-        }).format(value);
     };
 
     const openDeals = deals.filter((deal) => deal.status === "open");

@@ -2,6 +2,10 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 // @ts-expect-error - Deno provides URL imports at runtime
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { extractPhoneNumber } from '../_shared/phone.ts'
+import { getFileExtension, sniffContentType, appInfoFor } from '../_shared/media.ts'
+import { pickPreferredName, shouldUpdateExistingName, getCreateContactName } from '../_shared/contact-name.ts'
+import type { MinimalContactData } from '../_shared/contact-name.ts'
 
 // Provide a minimal Deno type so VS Code/TS doesn't error in Node context
 declare const Deno: { env: { get: (key: string) => string | undefined } }
@@ -420,21 +424,6 @@ async function handleContactUpsert(userId: string, _data: unknown) {
   console.log('contacts.upsert received for user:', userId, '- ignoring to simplify flow')
 }
 
-// Funções auxiliares
-function extractPhoneNumber(jid: string): string | null {
-  if (!jid) return null
-
-  // Remover sufixos do WhatsApp
-  const number = jid.split('@')[0]
-
-  // Validar se é um número válido (não é grupo, status, etc)
-  if (number.includes('-') || number.length < 10) {
-    return null
-  }
-
-  return number
-}
-
 async function extractMessageContent(message: WebhookMessage, userId: string): Promise<{ content: string, type: string, mediaUrl?: string }> {
   console.log('📝 [MESSAGE CONTENT] Extracting message content...')
   console.log('📝 [MESSAGE CONTENT] Message structure available:', {
@@ -632,7 +621,7 @@ async function archiveMediaFile(
     }
 
     // Determinar extensão do arquivo
-    const extension = getFileExtension(mediaType, uploadContentType, fileName)
+    const extension = getFileExtension({ mediaType, contentType: uploadContentType, fileName })
     
     console.log('📝 [MEDIA ARCHIVE] File details:', { 
       originalContentType: response.headers.get('content-type'), 
@@ -718,55 +707,6 @@ async function archiveMediaFile(
   }
 }
 
-// Função auxiliar para determinar a extensão do arquivo
-function getFileExtension(mediaType: string, contentType: string, fileName?: string): string {
-  // Se temos um fileName com extensão, usar ela
-  if (fileName && fileName.includes('.')) {
-    const parts = fileName.split('.')
-    return '.' + parts[parts.length - 1]
-  }
-  
-  // Mapear por Content-Type
-  const contentTypeMap: Record<string, string> = {
-    'image/jpeg': '.jpg',
-    'image/jpg': '.jpg',
-    'image/png': '.png',
-    'image/gif': '.gif',
-    'image/webp': '.webp',
-    'video/mp4': '.mp4',
-    'video/avi': '.avi',
-    'video/mov': '.mov',
-    'video/webm': '.webm',
-    'audio/mp3': '.mp3',
-    'audio/mpeg': '.mp3',
-    'audio/wav': '.wav',
-    'audio/ogg': '.ogg',
-    'audio/aac': '.aac',
-    'application/pdf': '.pdf',
-    'application/msword': '.doc',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
-    'application/vnd.ms-excel': '.xls',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
-    'text/plain': '.txt',
-  }
-  
-  if (contentTypeMap[contentType]) {
-    return contentTypeMap[contentType]
-  }
-  
-  // Fallback por tipo de mídia
-  const mediaTypeMap: Record<string, string> = {
-    'image': '.jpg',
-    'video': '.mp4',
-    'audio': '.mp3',
-    'document': '.pdf',
-    'sticker': '.webp'
-  }
-  
-  return mediaTypeMap[mediaType] || '.bin'
-}
-
-type MinimalContactData = { pushName?: string; name?: string; verifiedBizName?: string; isFromMe?: boolean; profilePictureUrl?: string };
 
 // ================= REAL CRYPTO HELPERS (WhatsApp media decryption) =================
 // Processo: HKDF(mediaKey, info= "WhatsApp <Type> Keys", length=112) => iv(16)|cipherKey(32)|macKey(32)|refKey(32)
@@ -818,49 +758,11 @@ async function hkdfExpand(mediaKey: Uint8Array, info: Uint8Array, length: number
   return okm
 }
 
-function appInfoFor(mediaType: string): Uint8Array {
-  const map: Record<string, string> = {
-    image: 'WhatsApp Image Keys',
-    video: 'WhatsApp Video Keys',
-    audio: 'WhatsApp Audio Keys',
-    document: 'WhatsApp Document Keys',
-    sticker: 'WhatsApp Image Keys' // Stickers are treated as images for decryption
-  }
-  // Fallback to image keys if type is unknown
-  return new TextEncoder().encode(map[mediaType] || 'WhatsApp Image Keys')
-}
-
 async function aesCbcDecrypt(ciphertext: Uint8Array, key: Uint8Array, iv: Uint8Array): Promise<ArrayBuffer> {
   // @ts-expect-error: Deno's crypto.subtle is available at runtime
   const cryptoKey = await crypto.subtle.importKey('raw', key, { name: 'AES-CBC', length: 256 }, false, ['decrypt'])
   // @ts-expect-error: Deno's crypto.subtle is available at runtime
   return await crypto.subtle.decrypt({ name: 'AES-CBC', iv }, cryptoKey, ciphertext)
-}
-
-function sniffContentType(bytes: Uint8Array): string | undefined {
-  const signatures: Record<string, number[]> = {
-    'image/jpeg': [0xff, 0xd8, 0xff],
-    'image/png': [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
-    'image/gif': [0x47, 0x49, 0x46, 0x38],
-    'image/webp': [0x52, 0x49, 0x46, 0x46, -1, -1, -1, -1, 0x57, 0x45, 0x42, 0x50], // -1 is a wildcard
-    'video/mp4': [0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70],
-    'audio/ogg': [0x4f, 0x67, 0x67, 0x53],
-    'application/pdf': [0x25, 0x50, 0x44, 0x46],
-  }
-
-  for (const mime in signatures) {
-    const sig = signatures[mime]
-    if (bytes.length < sig.length) continue
-    let match = true
-    for (let i = 0; i < sig.length; i++) {
-      if (sig[i] !== -1 && sig[i] !== bytes[i]) {
-        match = false
-        break
-      }
-    }
-    if (match) return mime
-  }
-  return undefined
 }
 
 async function decryptWhatsAppMedia(
@@ -930,25 +832,6 @@ async function decryptWhatsAppMedia(
     console.error('[DECRYPT] A critical error occurred during media decryption:', e)
     return null
   }
-}
-
-function pickPreferredName(data: MinimalContactData, whatsappNumber: string): string | null {
-  if (data.pushName && data.pushName.trim() !== '' && data.pushName !== whatsappNumber) return data.pushName
-  if (data.name && data.name.trim() !== '' && data.name !== whatsappNumber) return data.name
-  if (data.verifiedBizName && data.verifiedBizName.trim() !== '' && data.verifiedBizName !== whatsappNumber) return data.verifiedBizName
-  return null
-}
-
-function shouldUpdateExistingName(existingName: string | null, candidate: string | null, whatsappNumber: string): boolean {
-  if (!candidate) return false
-  if (!existingName) return true
-  const trimmed = existingName.trim()
-  return trimmed === '' || trimmed === whatsappNumber
-}
-
-function getCreateContactName(contactData: MinimalContactData, whatsappNumber: string): string {
-  const candidate = pickPreferredName(contactData, whatsappNumber)
-  return candidate || whatsappNumber
 }
 
 async function findOrCreateContact(whatsappNumber: string, contactData: MinimalContactData, userId: string) {

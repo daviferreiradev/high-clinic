@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Database } from "@/types/database.types";
 import { formatPhoneNumber } from "@/lib/phone-utils";
+import { getInitials, getMediaType } from "@/lib/format-utils";
 
 type QuickResponse = Database["public"]["Tables"]["quick_responses"]["Row"];
 
@@ -202,15 +203,6 @@ export const ChatMessages = ({
         });
     };
 
-    const getMediaType = (
-        mimeType: string
-    ): "image" | "video" | "document" | "audio" => {
-        if (mimeType.startsWith("image/")) return "image";
-        if (mimeType.startsWith("video/")) return "video";
-        if (mimeType.startsWith("audio/")) return "audio";
-        return "document";
-    };
-
     const sendFileMessage = async (file: File, caption: string) => {
         if (!user || !contact) {
             throw new Error("Usuário ou contato não encontrado");
@@ -395,18 +387,6 @@ export const ChatMessages = ({
         };
     }, [showEmojiPicker]);
 
-    const getContactInitials = (name: string | null, number: string) => {
-        if (name) {
-            return name
-                .split(" ")
-                .map((word) => word[0])
-                .join("")
-                .toUpperCase()
-                .slice(0, 2);
-        }
-        return number.slice(-2);
-    };
-
     const formatMessageTime = (timestamp: string) => {
         const messageDate = new Date(timestamp);
         const now = new Date();
@@ -432,7 +412,7 @@ export const ChatMessages = ({
                                 alt={contact.name || contact.whatsapp_number}
                             />
                             <AvatarFallback className="bg-primary/10 text-primary">
-                                {getContactInitials(
+                                {getInitials(
                                     contact.name,
                                     contact.whatsapp_number
                                 )}

@@ -5,6 +5,7 @@ import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Phone, User } from "lucide-react";
 import { formatPhoneNumber } from "@/lib/phone-utils";
+import { getInitials } from "@/lib/format-utils";
 
 interface Contact {
     id: string;
@@ -27,18 +28,6 @@ export const ContactsList = ({
     onSelectContact,
     loading,
 }: ContactsListProps) => {
-    const getContactInitials = (name: string | null, number: string) => {
-        if (name) {
-            return name
-                .split(" ")
-                .map((word) => word[0])
-                .join("")
-                .toUpperCase()
-                .slice(0, 2);
-        }
-        return number.slice(-2);
-    };
-
     if (loading) {
         return (
             <div className="flex-1 flex items-center justify-center">
@@ -83,7 +72,7 @@ export const ContactsList = ({
                                     }
                                 />
                                 <AvatarFallback className="bg-primary/10 text-primary">
-                                    {getContactInitials(
+                                    {getInitials(
                                         contact.name,
                                         contact.whatsapp_number
                                     )}

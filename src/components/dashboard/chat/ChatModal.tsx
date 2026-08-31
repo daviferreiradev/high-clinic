@@ -8,6 +8,7 @@ import { X, Wifi, WifiOff, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ChatMessages } from "@/components/dashboard/chat/ChatMessages";
 import { formatPhoneNumber } from "@/lib/phone-utils";
+import { getInitials } from "@/lib/format-utils";
 
 interface Contact {
     id: string;
@@ -42,16 +43,6 @@ export const ChatModal = ({ contact, onClose }: ChatModalProps) => {
     const [connectionStatus, setConnectionStatus] = useState<
         "connecting" | "connected" | "disconnected"
     >("connecting");
-
-    const getContactInitials = (name: string | null) => {
-        if (!name || name.trim() === "") return "?";
-        return name
-            .split(" ")
-            .map((word) => word[0])
-            .join("")
-            .toUpperCase()
-            .slice(0, 2);
-    };
 
     const fetchMessages = useCallback(async () => {
         try {
@@ -204,7 +195,7 @@ export const ChatModal = ({ contact, onClose }: ChatModalProps) => {
                                     }
                                 />
                                 <AvatarFallback className="bg-secondary text-secondary-foreground">
-                                    {getContactInitials(contact.name)}
+                                    {getInitials(contact.name)}
                                 </AvatarFallback>
                             </Avatar>
 

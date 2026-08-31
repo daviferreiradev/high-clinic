@@ -12,15 +12,13 @@ import { MessageSquare } from "lucide-react";
 import { ColumnMenuActions } from "./ColumnMenuActions";
 import { DraggableCard } from "./DraggableCard";
 import { PipelineColumn, Contact } from "@/types/dashboard";
+import { formatCurrency, getInitials } from "@/lib/format-utils";
 
 interface SortableColumnProps {
     column: PipelineColumn;
     onOpenChat?: (contact: Contact) => void;
     onContactDetails: (contact: Contact) => void;
     onColumnUpdated: () => void;
-    formatCurrency: (value: number) => string;
-    getContactInitials: (name: string) => string;
-    formatWhatsAppNumber: (number: string) => string;
 }
 
 export const SortableColumn = memo(
@@ -29,9 +27,6 @@ export const SortableColumn = memo(
         onOpenChat,
         onContactDetails,
         onColumnUpdated,
-        formatCurrency,
-        getContactInitials,
-        formatWhatsAppNumber,
     }: SortableColumnProps) => {
         const {
             attributes,
@@ -140,9 +135,6 @@ export const SortableColumn = memo(
                                     deal={deal}
                                     onOpenChat={onOpenChat}
                                     onContactDetails={onContactDetails}
-                                    formatCurrency={formatCurrency}
-                                    getContactInitials={getContactInitials}
-                                    formatWhatsAppNumber={formatWhatsAppNumber}
                                 />
                             ))}
                         </SortableContext>

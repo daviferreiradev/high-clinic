@@ -38,6 +38,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { Contact, ContactTag, Tag } from "@/types/dashboard";
 import { formatPhoneNumber } from "@/lib/phone-utils";
+import { getInitials } from "@/lib/format-utils";
 
 interface ContactsManagerProps {
     onOpenChat?: (
@@ -305,16 +306,6 @@ export const ContactsManager = ({ onOpenChat }: ContactsManagerProps) => {
             fetchContacts();
         }
     }, [filters, user, fetchContacts]);
-
-    const getContactInitials = (name: string | null) => {
-        if (!name) return "?";
-        return name
-            .split(" ")
-            .map((word) => word[0])
-            .join("")
-            .toUpperCase()
-            .slice(0, 2);
-    };
 
     const formatDate = (dateString: string | null) => {
         if (!dateString) return "Data não disponível";
@@ -595,7 +586,7 @@ export const ContactsManager = ({ onOpenChat }: ContactsManagerProps) => {
                                                         }
                                                     />
                                                     <AvatarFallback className="bg-secondary text-secondary-foreground">
-                                                        {getContactInitials(
+                                                        {getInitials(
                                                             contact.name
                                                         )}
                                                     </AvatarFallback>
